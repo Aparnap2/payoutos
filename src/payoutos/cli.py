@@ -295,10 +295,13 @@ def cases_explain_cmd(
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(brief.model_dump_json(indent=2), encoding="utf-8")
         typer.echo(f"Saved AI brief to {out}")
-    typer.echo(f"Case: {brief.case_id} | Model: {brief.model} | AI-generated: {brief.ai_generated}")
-    typer.echo(f"Evidence: {', '.join(brief.source_evidence_refs)}")
+    typer.echo(
+        f"Case: {brief.case_id} | Model: {brief.model} | "
+        f"Prompt: {brief.prompt_version} | AI-generated: {brief.ai_generated}"
+    )
+    typer.echo(f"Verified evidence: {', '.join(brief.cited_evidence_refs)}")
     typer.echo("")
-    typer.echo(brief.plain_language_brief)
+    typer.echo(brief.to_plain_text())
     typer.echo("")
     typer.echo(f"Note: {brief.disclaimer}")
 
