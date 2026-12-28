@@ -15,6 +15,7 @@ from payoutos.ingestion.adapters.amazon_in_orders import parse_amazon_in_orders
 from payoutos.ingestion.adapters.amazon_in_settlement import parse_amazon_in_settlement
 from payoutos.ingestion.adapters.bank_csv import parse_bank_csv
 from payoutos.ingestion.parsing_utils import CsvIngestionError
+from payoutos.investigation.sarvam_brief import SarvamBriefError, generate_sarvam_case_brief
 from payoutos.models import CaseDecision, CaseState
 from payoutos.reporting.renderer import render_health_check_markdown, write_reconciliation_reports
 from payoutos.storage.db import connect_workspace
@@ -254,6 +255,52 @@ def cases_decide_cmd(
     finally:
         conn.close()
     typer.echo(f"Updated {case_id}: {existing.state.value} -> {to_state.value} by {reviewer}")
+
+
+@cases_app.command("explain")
+def cases_explain_cmd(
+    workspace: Path = typer.Option(Path("./payoutos.db"), "--workspace"),
+    case_id: str = typer.Option(..., "--case-id"),
+    allow_external_llm: bool = typer.Option(
+        False,
+        "--allow-external-llm",
+        help="Explicit consent to send bounded case facts (no raw CSV/PII) to Sarvam AI.",
+    ),
+    model: str = typer.Option("sarvam-105b", "--model", help="Sarvam AI model ID."),
+    out: Path | None = typer.Option(None, "--out", "-o", help="Optional JSON output path."),
+) -> None:
+    """Generate an opt-in plain-English owner brief for one investigation case via Sarvam AI."""
+    if not workspace.exists():
+        typer.echo(f"Workspace not found: {workspace}", err=True)
+        raise typer.Exit(code=2)
+    conn = connect_workspace(workspace)
+    try:
+        existing = load_case(conn, case_id)
+    finally:
+        conn.close()
+    if existing is None:
+        typer.echo(f"Case not found: {case_id}", err=True)
+        raise typer.Exit(code=2)
+    try:
+        brief = generate_sarvam_case_brief(
+            existing,
+            allow_external_llm=allow_external_llm,
+            model=model,
+        )
+    except SarvamBriefError as exc:
+        typer.echo(f"Brief generation skipped/failed: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(brief.model_dump_json(indent=2), encoding="utf-8")
+        typer.echo(f"Saved AI brief to {out}")
+    typer.echo(f"Case: {brief.case_id} | Model: {brief.model} | AI-generated: {brief.ai_generated}")
+    typer.echo(f"Evidence: {', '.join(brief.source_evidence_refs)}")
+    typer.echo("")
+    typer.echo(brief.plain_language_brief)
+    typer.echo("")
+    typer.echo(f"Note: {brief.disclaimer}")
 
 
 @app.command("summary")

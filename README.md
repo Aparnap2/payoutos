@@ -8,7 +8,7 @@
   <img src="https://img.shields.io/badge/arithmetic-Decimal%20only-059669?style=flat-square" alt="Decimal arithmetic only" />
   <img src="https://img.shields.io/badge/privacy-local--first-0f172a?style=flat-square" alt="Local-first, zero external LLM calls" />
   <img src="https://img.shields.io/badge/typing-mypy%20--strict-059669?style=flat-square" alt="mypy strict" />
-  <img src="https://img.shields.io/badge/tests-38%20passing-10b981?style=flat-square" alt="38 tests passing" />
+  <img src="https://img.shields.io/badge/tests-42%20passing-10b981?style=flat-square" alt="42 tests passing" />
 </p>
 
 <p align="center">
@@ -16,11 +16,11 @@
 </p>
 
 <p align="center">
-  <a href="#quickstart-local-first">Quickstart</a> &middot;
+  <a href="#for-business-owners--accountants">For Business Owners</a> &middot;
   <a href="#end-to-end-demo--screen-gallery">Demo &amp; Screenshots</a> &middot;
-  <a href="#how-it-works">Architecture</a> &middot;
-  <a href="#what-payoutos-does-not-do">Boundaries</a> &middot;
-  <a href="CONTRIBUTING.md">Contributing</a>
+  <a href="#opt-in-ai-owner-brief-live-sarvam-ai-proof">Opt-In AI Brief</a> &middot;
+  <a href="#quickstart-for-developers">For Developers</a> &middot;
+  <a href="#what-payoutos-does-not-do">Boundaries</a>
 </p>
 
 ---
@@ -28,7 +28,48 @@
 **PayoutOS** is an open-source, local-first **Amazon India settlement reconciliation and financial investigation engine**. It reconciles marketplace settlement reports, orders, and bank statement CSVs using deterministic `Decimal` arithmetic—turning unexplained payout differences into **evidence-backed investigation cases** with source-row traceability.
 
 > [!NOTE]
-> **Status (v0.1 MVP):** Working CLI, canonical event schema, SQLite audit log, staged deterministic matcher, synthetic Amazon India dataset, HTML/Markdown/JSON/CSV reports, and 38 automated tests. Current CSV column aliases follow documented settlement conventions and **synthetic fixtures**—validate against real redacted Amazon India Seller Central exports before production use.
+> **Status (v0.1 MVP):** Working CLI, canonical event schema, SQLite audit log, staged deterministic matcher, upgraded owner-friendly HTML report, optional opt-in Sarvam AI owner brief (`--allow-external-llm`), synthetic Amazon India dataset, and 42 automated tests. CSV column aliases currently target documented settlement conventions and **synthetic fixtures**—validate against real redacted Amazon India Seller Central exports before production use.
+
+---
+
+## Choose Your Path
+
+| I am a... | Start here | What you get |
+| :--- | :--- | :--- |
+| **Business Owner / Accountant** | [Owner Guide](#for-business-owners--accountants) | Plain-English summary of expected vs. received cash, why sales ≠ bank deposits, and what needs review |
+| **Developer / Technical Reviewer** | [Developer Quickstart](#quickstart-for-developers) | Local-first Python 3.12 + SQLite CLI, strict `Decimal` invariants, Mermaid diagrams, and 42 tests |
+
+---
+
+## For Business Owners & Accountants
+
+You don't need to know Python to understand what PayoutOS produces:
+
+1. **You export three standard CSVs** — Amazon India settlement report, orders report, and bank statement.
+2. **PayoutOS checks every rupee deterministically** — exact math, zero guessing, no passwords or Seller Central logins required.
+3. **You get one plain-English report** showing:
+   - What Amazon settlements say you should receive.
+   - What actually reached your bank account.
+   - What is **matched with evidence**.
+   - What still **needs human review** (timing cutoffs, reserves, cross-period refunds, duplicates, or possible fee variances).
+4. **Your accountant stays in control** — PayoutOS never edits your books, files taxes, or submits disputes on your behalf.
+
+### Opt-In AI Owner Brief (Live Sarvam AI Proof)
+
+Core reconciliation **never** sends financial data to an external LLM. When a reviewer explicitly passes `--allow-external-llm` with a local `SARVAM_API_KEY` in `.env`, PayoutOS can ask **Sarvam AI (`sarvam-105b`)** to rewrite a single deterministic investigation case into calm, plain English—strictly preserving exact numbers and `file:row` citations.
+
+<p align="center">
+  <img src="assets/screenshots/llm-brief-proof.png" alt="Live Sarvam AI sarvam-105b output explaining synthetic case CASE-42a79c-007 with exact INR 4850.00 variance and amazon_settlement.csv:15 citation" width="100%" />
+</p>
+
+```bash
+# Opt-in only (reads SARVAM_API_KEY from environment or local .env; never logs the key)
+uv run payoutos cases explain \
+  --workspace ./payoutos.db \
+  --case-id <CASE_ID> \
+  --allow-external-llm \
+  --out ./reports/case_brief.json
+```
 
 ---
 
@@ -134,7 +175,7 @@ Plus a local SQLite workspace (`payoutos.db`, WAL mode) with SHA-256 file finger
 
 **Yes — 100% local-first, zero external LLM calls, zero network access required after install.**
 
-### Quickstart (local-first)
+### Quickstart for developers (local-first)
 
 ```bash
 # Prerequisites: Python 3.12+ and uv
@@ -284,7 +325,7 @@ The **Apache-2.0 core** is built to be independently useful.
 ## Development & testing
 
 ```bash
-uv run pytest               # 38 unit, integration, adversarial & Hypothesis tests
+uv run pytest               # 42 unit, integration, adversarial & Hypothesis tests
 uv run ruff check src tests # Lint & style checks
 uv run mypy --strict src    # Strict static type checking
 ```

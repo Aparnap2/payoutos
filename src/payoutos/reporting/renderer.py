@@ -17,97 +17,145 @@ HTML_TEMPLATE = """<!doctype html>
   <meta charset="utf-8">
   <title>PayoutOS Reconciliation Report — {{ summary.period_id }}</title>
   <style>
-    body { font-family: system-ui, -apple-system, sans-serif; margin: 2rem; color: #111827; line-height: 1.5; }
-    h1, h2 { color: #0f172a; }
-    .notice { background: #fef3c7; border-left: 4px solid #d97706; padding: 0.75rem 1rem; margin: 1rem 0; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 1rem; margin: 1rem 0; }
-    .card { border: 1px solid #e5e7eb; border-radius: 8px; padding: 1rem; background: #f9fafb; }
-    .label { font-size: 0.85rem; color: #4b5563; }
-    .value { font-size: 1.25rem; font-weight: 700; margin-top: 0.25rem; }
-    table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.9rem; }
-    th, td { border: 1px solid #e5e7eb; padding: 0.5rem 0.65rem; text-align: left; vertical-align: top; }
-    th { background: #f3f4f6; }
-    .badge { display: inline-block; padding: 0.15rem 0.45rem; border-radius: 4px; background: #e0e7ff; font-size: 0.8rem; }
+    :root { --bg: #f8fafc; --surface: #ffffff; --ink: #0f172a; --muted: #475569; --border: #e2e8f0; --emerald: #059669; --emerald-bg: #ecfdf5; --amber: #b45309; --amber-bg: #fffbeb; --indigo: #3730a3; --indigo-bg: #eef2ff; }
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; margin: 0; background: var(--bg); color: var(--ink); line-height: 1.5; }
+    .container { max-width: 1180px; margin: 0 auto; padding: 2rem 1.5rem 3rem; }
+    .header { background: linear-gradient(135deg, #0b1120, #132238); color: #f8fafc; border-radius: 14px; padding: 1.5rem 1.75rem; margin-bottom: 1.25rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+    .header h1 { margin: 0; font-size: 1.65rem; letter-spacing: -0.02em; }
+    .header p { margin: 0.3rem 0 0; color: #94a3b8; font-size: 0.9rem; }
+    .pill-ok { background: rgba(16,185,129,0.18); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.35); border-radius: 999px; padding: 0.3rem 0.75rem; font-size: 0.8rem; font-weight: 600; }
+    .pill-warn { background: rgba(245,158,11,0.18); color: #fcd34d; border: 1px solid rgba(245,158,11,0.35); border-radius: 999px; padding: 0.3rem 0.75rem; font-size: 0.8rem; font-weight: 600; }
+    .notice { background: var(--amber-bg); border: 1px solid #fde68a; border-left: 4px solid #d97706; border-radius: 8px; padding: 0.85rem 1rem; margin: 1rem 0 1.5rem; font-size: 0.9rem; color: #78350f; }
+    .plain-summary { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 1rem 1.25rem; margin-bottom: 1.25rem; font-size: 0.95rem; }
+    .plain-summary strong { color: var(--ink); }
+    h2 { font-size: 1.15rem; margin: 1.75rem 0 0.75rem; color: var(--ink); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0.9rem; margin: 1rem 0; }
+    .card { border: 1px solid var(--border); border-radius: 10px; padding: 1rem 1.1rem; background: var(--surface); }
+    .card.highlight { border-color: #a7f3d0; background: var(--emerald-bg); }
+    .card.attention { border-color: #fde68a; background: var(--amber-bg); }
+    .label { font-size: 0.8rem; color: var(--muted); font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em; }
+    .value { font-size: 1.35rem; font-weight: 700; margin-top: 0.25rem; font-variant-numeric: tabular-nums; }
+    .table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.87rem; }
+    th, td { border-bottom: 1px solid var(--border); padding: 0.65rem 0.8rem; text-align: left; vertical-align: top; }
+    tr:last-child td { border-bottom: none; }
+    th { background: #f1f5f9; font-size: 0.76rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .badge { display: inline-block; padding: 0.18rem 0.5rem; border-radius: 999px; background: var(--indigo-bg); color: var(--indigo); font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
+    .badge-ok { background: var(--emerald-bg); color: var(--emerald); }
+    .badge-warn { background: var(--amber-bg); color: var(--amber); }
+    .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .muted { color: var(--muted); font-size: 0.82rem; }
+    .footer { margin-top: 2rem; font-size: 0.8rem; color: var(--muted); text-align: center; }
+    @media print { body { background: #fff; } .container { padding: 0; } }
   </style>
 </head>
 <body>
-  <h1>PayoutOS Reconciliation Report</h1>
-  <p><strong>Period:</strong> {{ summary.period_id }} &middot; <strong>Run ID:</strong> {{ summary.run_id }} &middot; <strong>Rules:</strong> {{ summary.rule_version }}</p>
+  <div class="container">
+    <div class="header">
+      <div>
+        <h1>PayoutOS Reconciliation Report</h1>
+        <p>Period: <strong>{{ summary.period_id }}</strong> &middot; Run ID: {{ summary.run_id }} &middot; Rules: {{ summary.rule_version }}</p>
+      </div>
+      <div>
+        {% if summary.invariants_passed %}
+          <span class="pill-ok">&#10003; Financial invariants passed</span>
+        {% else %}
+          <span class="pill-warn">&#9888; Check invariant warnings</span>
+        {% endif %}
+      </div>
+    </div>
 
-  <div class="notice">
-    <strong>Important scope notice:</strong> This report is an investigation aid, not accounting, audit, or tax advice.
-    An unexplained variance or possible discrepancy does <em>not</em> indicate money owed, lost cash, or guaranteed recovery without human verification against original source records.
+    <div class="plain-summary">
+      <strong>Owner summary at a glance:</strong>
+      Out of <strong>INR {{ summary.total_expected_settlement }}</strong> in expected marketplace settlement payouts,
+      <strong>INR {{ summary.total_matched_amount }}</strong> is matched to bank deposits with source evidence.
+      <strong>INR {{ summary.unexplained_variance }}</strong> remains unexplained across <strong>{{ summary.exceptions_count }}</strong> review item(s)
+      (including timing cutoffs, reserves, duplicates, and any ambiguous matches).
+    </div>
+
+    <div class="notice">
+      <strong>Scope notice:</strong> This report is an investigation aid, not accounting, audit, or tax advice.
+      An unexplained variance or possible discrepancy does <em>not</em> indicate money owed, lost cash, or guaranteed recovery without human verification against original source records.
+    </div>
+
+    <h2>Reconciliation Summary (INR)</h2>
+    <div class="grid">
+      <div class="card"><div class="label">Expected Settlement</div><div class="value">INR {{ summary.total_expected_settlement }}</div></div>
+      <div class="card"><div class="label">Bank Deposits</div><div class="value">INR {{ summary.total_bank_deposits }}</div></div>
+      <div class="card highlight"><div class="label">Matched Amount</div><div class="value">INR {{ summary.total_matched_amount }}</div></div>
+      <div class="card attention"><div class="label">Unexplained Variance</div><div class="value">INR {{ summary.unexplained_variance }}</div></div>
+      <div class="card"><div class="label">Imported Events</div><div class="value">{{ summary.imported_events_count }}</div></div>
+      <div class="card"><div class="label">Open Review Cases</div><div class="value">{{ summary.exceptions_count }}</div></div>
+      <div class="card"><div class="label">Duplicates Skipped</div><div class="value">{{ summary.duplicate_rows_detected }}</div></div>
+      <div class="card"><div class="label">Import Warnings</div><div class="value">{{ summary.import_errors_count }}</div></div>
+    </div>
+
+    {% if summary.invariant_warnings %}
+    <ul>{% for w in summary.invariant_warnings %}<li>{{ w }}</li>{% endfor %}</ul>
+    {% endif %}
+
+    <h2>Matched Settlement Payouts ({{ matches | length }})</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Match ID</th><th>Method / Stage</th><th>Confidence</th><th>Expected (INR)</th><th>Matched (INR)</th><th>Lag (d)</th><th>Evidence Summary</th></tr>
+        </thead>
+        <tbody>
+          {% for m in matches %}
+          <tr>
+            <td class="num">{{ m.match_id }}</td>
+            <td><span class="badge badge-ok">{{ m.stage.value }}</span></td>
+            <td>{{ m.confidence.value }}</td>
+            <td class="num">{{ m.expected_amount }}</td>
+            <td class="num">{{ m.matched_amount }}</td>
+            <td class="num">{{ m.date_variance_days }}</td>
+            <td>{{ m.evidence_summary }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <h2>Exception &amp; Investigation Register ({{ cases | length }})</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Case ID</th><th>Category</th><th>Amount (INR)</th><th>Date</th><th>Status</th><th>Source Rows</th><th>Explanation &amp; Uncertainty</th><th>Suggested Next Step</th></tr>
+        </thead>
+        <tbody>
+          {% for c in cases %}
+          <tr>
+            <td class="num"><strong>{{ c.case_id }}</strong></td>
+            <td><span class="badge badge-warn">{{ c.classification.value }}</span></td>
+            <td class="num">{{ c.amount_at_issue }}</td>
+            <td class="num">{{ c.event_date.isoformat() }}</td>
+            <td><span class="badge">{{ c.state.value }}</span></td>
+            <td class="muted">{% for l in c.evidence_links %}{{ l.original_filename }}:{{ l.source_row_number }}{% if not loop.last %}, {% endif %}{% endfor %}</td>
+            <td><strong>{{ c.title }}</strong><br>{{ c.explanation }}<br><span class="muted"><em>{{ c.uncertainty_note }}</em></span></td>
+            <td>{{ c.recommended_next_step }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if import_errors %}
+    <h2>Import Warnings &amp; Malformed Rows ({{ import_errors | length }})</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>File</th><th>Row</th><th>Code</th><th>Message</th></tr></thead>
+        <tbody>
+          {% for e in import_errors %}
+          <tr><td>{{ e.original_filename }}</td><td class="num">{{ e.source_row_number }}</td><td><span class="badge badge-warn">{{ e.error_code }}</span></td><td>{{ e.message }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+
+    <div class="footer">Generated locally by PayoutOS ({{ summary.rule_version }}) &middot; Decimal arithmetic only &middot; Apache-2.0</div>
   </div>
-
-  <h2>Reconciliation Summary (INR)</h2>
-  <div class="grid">
-    <div class="card"><div class="label">Imported Events</div><div class="value">{{ summary.imported_events_count }}</div></div>
-    <div class="card"><div class="label">Expected Settlement</div><div class="value">INR {{ summary.total_expected_settlement }}</div></div>
-    <div class="card"><div class="label">Bank Deposits</div><div class="value">INR {{ summary.total_bank_deposits }}</div></div>
-    <div class="card"><div class="label">Matched Amount</div><div class="value">INR {{ summary.total_matched_amount }}</div></div>
-    <div class="card"><div class="label">Unexplained Variance</div><div class="value">INR {{ summary.unexplained_variance }}</div></div>
-    <div class="card"><div class="label">Open Cases / Exceptions</div><div class="value">{{ summary.exceptions_count }}</div></div>
-    <div class="card"><div class="label">Duplicates Detected</div><div class="value">{{ summary.duplicate_rows_detected }}</div></div>
-    <div class="card"><div class="label">Import Warnings</div><div class="value">{{ summary.import_errors_count }}</div></div>
-  </div>
-
-  <p><strong>Financial invariants passed:</strong> {{ "Yes" if summary.invariants_passed else "No — see warnings below" }}</p>
-  {% if summary.invariant_warnings %}
-  <ul>{% for w in summary.invariant_warnings %}<li>{{ w }}</li>{% endfor %}</ul>
-  {% endif %}
-
-  <h2>Matched Settlement Payouts ({{ matches | length }})</h2>
-  <table>
-    <thead>
-      <tr><th>Match ID</th><th>Stage</th><th>Confidence</th><th>Expected (INR)</th><th>Matched (INR)</th><th>Date Var (d)</th><th>Evidence</th></tr>
-    </thead>
-    <tbody>
-      {% for m in matches %}
-      <tr>
-        <td>{{ m.match_id }}</td>
-        <td><span class="badge">{{ m.stage.value }}</span></td>
-        <td>{{ m.confidence.value }}</td>
-        <td>{{ m.expected_amount }}</td>
-        <td>{{ m.matched_amount }}</td>
-        <td>{{ m.date_variance_days }}</td>
-        <td>{{ m.evidence_summary }}</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-
-  <h2>Exception &amp; Investigation Register ({{ cases | length }})</h2>
-  <table>
-    <thead>
-      <tr><th>Case ID</th><th>Classification</th><th>Amount (INR)</th><th>Date</th><th>Status</th><th>Evidence Refs</th><th>Explanation &amp; Uncertainty</th><th>Recommended Next Step</th></tr>
-    </thead>
-    <tbody>
-      {% for c in cases %}
-      <tr>
-        <td>{{ c.case_id }}</td>
-        <td><span class="badge">{{ c.classification.value }}</span></td>
-        <td>{{ c.amount_at_issue }}</td>
-        <td>{{ c.event_date.isoformat() }}</td>
-        <td>{{ c.state.value }}</td>
-        <td>{% for l in c.evidence_links %}{{ l.original_filename }}:{{ l.source_row_number }}{% if not loop.last %}, {% endif %}{% endfor %}</td>
-        <td><strong>{{ c.title }}</strong><br>{{ c.explanation }}<br><em>{{ c.uncertainty_note }}</em></td>
-        <td>{{ c.recommended_next_step }}</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-
-  {% if import_errors %}
-  <h2>Import Errors ({{ import_errors | length }})</h2>
-  <table>
-    <thead><tr><th>File</th><th>Row</th><th>Code</th><th>Message</th></tr></thead>
-    <tbody>
-      {% for e in import_errors %}
-      <tr><td>{{ e.original_filename }}</td><td>{{ e.source_row_number }}</td><td>{{ e.error_code }}</td><td>{{ e.message }}</td></tr>
-      {% endfor %}
-    </tbody>
-  </table>
-  {% endif %}
 </body>
 </html>
 """
