@@ -17,7 +17,7 @@
 
 <p align="center">
   <a href="#quickstart-local-first">Quickstart</a> &middot;
-  <a href="#report-preview">Report Preview</a> &middot;
+  <a href="#end-to-end-demo--screen-gallery">Demo &amp; Screenshots</a> &middot;
   <a href="#how-it-works">Architecture</a> &middot;
   <a href="#what-payoutos-does-not-do">Boundaries</a> &middot;
   <a href="CONTRIBUTING.md">Contributing</a>
@@ -32,19 +32,59 @@
 
 ---
 
-## Report Preview
+## End-to-End Demo & Screen Gallery
 
-Generated directly from `payoutos reconcile` using the built-in **synthetic Amazon India demo dataset** (not real seller data):
+> **Scope note:** PayoutOS v0.1 is a **local-first CLI + SQLite + static report engine**. There is deliberately no HTTP API server, Mockoon mock server, or separate frontend web app in Phase 1 (see [frozen Phase 1 decisions](docs/strategy/clarifying-questions.md)). Every visual below is captured from real CLI runs against the built-in **synthetic Amazon India demo dataset**.
+
+### Animated E2E walkthrough (`generate-synthetic → health-check → reconcile → cases list → SQLite audit_log → HTML report`)
+
+<p align="center">
+  <img src="assets/demo-e2e.gif" alt="PayoutOS animated end-to-end walkthrough running on synthetic Amazon India data" width="100%" />
+</p>
+
+### HTML reconciliation report (summary)
 
 <p align="center">
   <img src="assets/screenshots/report-summary.png" alt="PayoutOS HTML reconciliation report summary showing expected settlement INR 37222.00, matched payouts INR 32550.00, unexplained variance INR 4672.00, and matched settlement table" width="100%" />
 </p>
 
 <details>
-  <summary><strong>View full-page report screenshot (includes Exception &amp; Investigation Register)</strong></summary>
+  <summary><strong>View full-page HTML report (includes Exception &amp; Investigation Register)</strong></summary>
   <br />
   <p align="center">
     <img src="assets/screenshots/report-full.png" alt="Full PayoutOS reconciliation report with matched settlement payouts and evidence-backed exception register" width="100%" />
+  </p>
+</details>
+
+<details>
+  <summary><strong>View CLI end-to-end execution log</strong></summary>
+  <br />
+  <p align="center">
+    <img src="assets/screenshots/cli-e2e.png" alt="PayoutOS CLI end-to-end execution output on synthetic Amazon India dataset" width="100%" />
+  </p>
+</details>
+
+<details>
+  <summary><strong>View Marketplace Settlement Health Check (0–100 rubric)</strong></summary>
+  <br />
+  <p align="center">
+    <img src="assets/screenshots/health-check.png" alt="PayoutOS Marketplace Settlement Health Check Markdown report scoring synthetic dataset 74/100" width="100%" />
+  </p>
+</details>
+
+<details>
+  <summary><strong>View SQLite workspace &amp; append-only audit log</strong></summary>
+  <br />
+  <p align="center">
+    <img src="assets/screenshots/audit-log.png" alt="SQLite source_files and audit_log tables populated by payoutos reconcile" width="100%" />
+  </p>
+</details>
+
+<details>
+  <summary><strong>View machine-readable JSON summary output</strong></summary>
+  <br />
+  <p align="center">
+    <img src="assets/screenshots/json-output.png" alt="PayoutOS reconciliation_summary.json output preview" width="100%" />
   </p>
 </details>
 
