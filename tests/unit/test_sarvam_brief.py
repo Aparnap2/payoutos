@@ -1,4 +1,4 @@
-"""Unit tests for the opt-in Sarvam AI investigation brief module (mocked HTTP)."""
+"""Unit tests for the opt-in Sarvam AI client routed through the Pydantic harness."""
 
 from __future__ import annotations
 
@@ -9,11 +9,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from payoutos.investigation.sarvam_brief import (
-    SarvamBriefError,
-    build_case_prompt,
-    generate_sarvam_case_brief,
-)
+from payoutos.investigation.sarvam_brief import SarvamBriefError, generate_sarvam_case_brief
 from payoutos.models import (
     CaseEvidenceLink,
     CaseState,
@@ -61,30 +57,21 @@ def test_blocks_when_api_key_missing() -> None:
         generate_sarvam_case_brief(_sample_case(), allow_external_llm=True)
 
 
-def test_build_prompt_includes_exact_source_refs() -> None:
-    prompt = build_case_prompt(_sample_case())
-    assert "4850.00" in prompt
-    assert "amazon_settlement.csv:15" in prompt
-    assert "CASE-demo-007" in prompt
-
-
-def test_generate_brief_parses_mocked_sarvam_response() -> None:
-    fake_payload = json.dumps(
+def test_generate_brief_validates_mocked_sarvam_json_via_harness() -> None:
+    structured = json.dumps(
         {
-            "model": "sarvam-105b",
-            "choices": [
-                {
-                    "message": {
-                        "content": (
-                            "What happened: Order 402-1000009-0000009 shows an INR 4850.00 "
-                            "variance above the 20% rule cap.\n"
-                            "What is uncertain: Category fee rate may legitimately differ.\n"
-                            "Suggested next step: Verify against the Amazon fee schedule."
-                        )
-                    }
-                }
-            ],
+            "case_id": "CASE-demo-007",
+            "amount_at_issue": "4850.00",
+            "currency": "INR",
+            "facts": ["Order 402-1000009-0000009 shows INR 4850.00 variance above 20% cap."],
+            "hypotheses": ["Category fee rate may legitimately exceed the generic cap."],
+            "missing_evidence": ["Amazon India fee schedule for this SKU."],
+            "recommended_next_step": "Verify fee schedule before considering any dispute.",
+            "cited_evidence_refs": ["amazon_settlement.csv:15"],
         }
+    )
+    fake_payload = json.dumps(
+        {"model": "sarvam-105b", "choices": [{"message": {"content": structured}}]}
     ).encode("utf-8")
 
     mock_resp = MagicMock()
@@ -100,5 +87,5 @@ def test_generate_brief_parses_mocked_sarvam_response() -> None:
 
     assert brief.ai_generated is True
     assert brief.model == "sarvam-105b"
-    assert brief.source_evidence_refs == ("amazon_settlement.csv:15",)
-    assert "4850.00" in brief.plain_language_brief
+    assert brief.amount_at_issue == Decimal("4850.00")
+    assert brief.cited_evidence_refs == ("amazon_settlement.csv:15",)
