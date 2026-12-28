@@ -5,7 +5,7 @@
 PayoutOS is an open-source financial investigation and reconciliation engine for e-commerce sellers and their finance teams. Its initial focus is **Amazon India** settlement-to-bank reconciliation.
 
 > [!NOTE]
-> **Project status:** Early foundation (v0.1 — specification, website/messaging, and architecture stage). Implementation of the canonical event model, synthetic Amazon India dataset generator, and deterministic reconciliation engine is next. Do not rely on this repository for production financial reporting yet.
+> **Project status:** Working v0.1 MVP (local-first CLI, canonical event model, SQLite persistence, deterministic staged reconciliation, synthetic Amazon India fixtures, HTML/Markdown/JSON/CSV reports, and automated test suite). CSV column aliases are currently validated against documented conventions and **synthetic** fixtures — verify against real redacted Amazon India exports before production use.
 
 ---
 
@@ -61,14 +61,45 @@ PayoutOS is built so sellers, accountants, and developers can inspect the rules 
 Target developer workflow (once the Python core ships):
 
 ```bash
-# Planned quickstart (not yet implemented)
-# uv sync
-# uv run payoutos generate-synthetic --out ./data/synthetic
-# uv run payoutos reconcile \
-#   --settlement ./data/synthetic/amazon_settlement.csv \
-#   --orders ./data/synthetic/amazon_orders.csv \
-#   --bank ./data/synthetic/bank_statement.csv \
-#   --out ./out/report
+# Install dependencies (Python 3.12+ and uv required)
+uv sync --python 3.12 --dev
+
+# 1. Generate synthetic Amazon India CSVs + ground_truth.json
+uv run payoutos generate-synthetic --out ./data/synthetic
+
+# 2. Validate CSV headers, dates, and Decimal amounts
+uv run payoutos validate \
+  --settlement ./data/synthetic/amazon_settlement.csv \
+  --orders ./data/synthetic/amazon_orders.csv \
+  --bank ./data/synthetic/bank_statement.csv
+
+# 3. Run read-only Marketplace Settlement Health Check (0-100 rubric)
+uv run payoutos health-check \
+  --settlement ./data/synthetic/amazon_settlement.csv \
+  --orders ./data/synthetic/amazon_orders.csv \
+  --bank ./data/synthetic/bank_statement.csv \
+  --out ./reports/health_check.md
+
+# 4. Run full deterministic reconciliation + MD/HTML/JSON/CSV reports
+uv run payoutos reconcile \
+  --settlement ./data/synthetic/amazon_settlement.csv \
+  --orders ./data/synthetic/amazon_orders.csv \
+  --bank ./data/synthetic/bank_statement.csv \
+  --output ./reports \
+  --workspace ./payoutos.db \
+  --period 2026-12-demo
+
+# 5. Review open investigation cases and record a human decision
+uv run payoutos cases list --workspace ./payoutos.db
+uv run payoutos summary --workspace ./payoutos.db
+```
+
+### Run tests & quality checks
+
+```bash
+uv run pytest
+uv run ruff check src tests
+uv run mypy --strict src
 ```
 
 **Planned privacy guarantee:** No financial records leave your machine or are sent to external AI models without explicit opt-in consent.
