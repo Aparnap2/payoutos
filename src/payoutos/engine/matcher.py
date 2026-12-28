@@ -182,20 +182,22 @@ def run_staged_matching(
             if _whole_token_in_text(s.settlement_id, b.description)
             and b.amount == s.expected_settlement
         ]
-        if len(candidates) == 1:
+        valid_date_candidates = [b for b in candidates if b.event_date >= s.start_date]
+        if len(candidates) == 1 and len(valid_date_candidates) == 1:
             _record_match(
                 stage=MatchStage.EXACT_TRANSACTION_ID,
                 confidence=MatchConfidence.EXACT,
                 method_name="exact_settlement_id_in_narration",
                 chosen_sets=[s],
-                chosen_banks=candidates,
+                chosen_banks=valid_date_candidates,
                 applied_rule="settlement_id_token_and_amount_equal",
                 evidence_summary=(
                     f"Settlement ID {s.settlement_id} found in bank narration "
-                    f"(row {candidates[0].source_row_number}) for INR {s.expected_settlement}"
+                    f"(row {valid_date_candidates[0].source_row_number}) "
+                    f"for INR {s.expected_settlement}"
                 ),
             )
-        elif len(candidates) > 1:
+        elif candidates:
             ambiguous_sets.add(s.settlement_id)
             ambiguous_banks.update(c.event_id for c in candidates)
 

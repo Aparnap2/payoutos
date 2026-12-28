@@ -204,6 +204,16 @@ def render_markdown_report(bundle: ReconciliationBundle) -> str:
     return "\n".join(lines)
 
 
+CSV_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _safe_csv_cell(value: str) -> str:
+    """Neutralize spreadsheet formula injection (CWE-1236) in exported text cells."""
+    if value and value.startswith(CSV_FORMULA_PREFIXES):
+        return f"'{value}"
+    return value
+
+
 def write_reconciliation_reports(bundle: ReconciliationBundle, out_dir: Path) -> dict[str, Path]:
     """Write Markdown, autoescaped HTML, JSON, and CSV exception register to out_dir."""
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -265,20 +275,23 @@ def write_reconciliation_reports(bundle: ReconciliationBundle, out_dir: Path) ->
         for c in bundle.cases:
             writer.writerow(
                 {
-                    "case_id": c.case_id,
-                    "classification": c.classification.value,
-                    "state": c.state.value,
+                    "case_id": _safe_csv_cell(c.case_id),
+                    "classification": _safe_csv_cell(c.classification.value),
+                    "state": _safe_csv_cell(c.state.value),
                     "amount_at_issue": str(c.amount_at_issue),
-                    "currency": c.currency,
+                    "currency": _safe_csv_cell(c.currency),
                     "event_date": c.event_date.isoformat(),
                     "age_days": c.age_days,
                     "priority_score": str(c.priority_score),
-                    "title": c.title,
-                    "explanation": c.explanation,
-                    "uncertainty_note": c.uncertainty_note,
-                    "recommended_next_step": c.recommended_next_step,
-                    "evidence_refs": "; ".join(
-                        f"{lk.original_filename}:{lk.source_row_number}" for lk in c.evidence_links
+                    "title": _safe_csv_cell(c.title),
+                    "explanation": _safe_csv_cell(c.explanation),
+                    "uncertainty_note": _safe_csv_cell(c.uncertainty_note),
+                    "recommended_next_step": _safe_csv_cell(c.recommended_next_step),
+                    "evidence_refs": _safe_csv_cell(
+                        "; ".join(
+                            f"{lk.original_filename}:{lk.source_row_number}"
+                            for lk in c.evidence_links
+                        )
                     ),
                 }
             )

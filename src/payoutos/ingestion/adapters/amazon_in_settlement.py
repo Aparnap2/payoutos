@@ -139,17 +139,36 @@ def parse_amazon_in_settlement(
 
                 total_raw = pick_field(row, ALIASES["total_amount"])
                 if total_raw is not None:
-                    seen_header_totals[settlement_id] = parse_decimal(total_raw)
+                    parsed_total = parse_decimal(total_raw)
+                    existing_total = seen_header_totals.get(settlement_id)
+                    if existing_total is not None and existing_total != parsed_total:
+                        errors.append(
+                            ImportErrorRecord(
+                                error_id=f"err_{uuid.uuid4().hex[:10]}",
+                                file_id=file_id,
+                                original_filename=path.name,
+                                source_row_number=row_num,
+                                error_code="CONFLICTING_HEADER_TOTAL",
+                                message=(
+                                    f"Conflicting total-amount for {settlement_id}: "
+                                    f"{parsed_total} vs earlier {existing_total}"
+                                ),
+                                raw_row_json=raw_json,
+                            )
+                        )
+                    else:
+                        seen_header_totals[settlement_id] = parsed_total
 
                 currency = (pick_field(row, ALIASES["currency"]) or "INR").upper()
                 if currency != "INR":
                     raise ValueError(f"Unsupported currency {currency!r}; v0.1 supports INR only")
 
-                # Skip settlement header-only summary rows that carry no amount line item.
+                # Skip settlement header-only summary rows ONLY when total-amount is present.
                 raw_amount = pick_field(row, ALIASES["amount"])
                 if raw_amount is None:
-                    # Capture header-only summary row? Validate posted/deposit date if present.
-                    continue
+                    if total_raw is not None:
+                        continue
+                    raise ValueError("Missing monetary amount")
 
                 amount = parse_decimal(raw_amount)
                 posted_raw = pick_field(row, ALIASES["posted_date"])
