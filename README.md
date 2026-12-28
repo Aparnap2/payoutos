@@ -1,73 +1,109 @@
-# PayoutOS
+<p align="center">
+  <img src="assets/banner.svg" alt="PayoutOS — Open-source marketplace settlement reconciliation and financial investigation engine for Amazon India sellers" width="100%" />
+</p>
 
-**Know what you earned, what you should have received, what actually reached your bank, and what still needs investigation.**
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-0f172a?style=flat-square" alt="Apache-2.0 License" /></a>
+  <img src="https://img.shields.io/badge/python-3.12%2B-1e293b?style=flat-square&logo=python&logoColor=white" alt="Python 3.12+" />
+  <img src="https://img.shields.io/badge/arithmetic-Decimal%20only-059669?style=flat-square" alt="Decimal arithmetic only" />
+  <img src="https://img.shields.io/badge/privacy-local--first-0f172a?style=flat-square" alt="Local-first, zero external LLM calls" />
+  <img src="https://img.shields.io/badge/typing-mypy%20--strict-059669?style=flat-square" alt="mypy strict" />
+  <img src="https://img.shields.io/badge/tests-38%20passing-10b981?style=flat-square" alt="38 tests passing" />
+</p>
 
-PayoutOS is an open-source financial investigation and reconciliation engine for e-commerce sellers and their finance teams. Its initial focus is **Amazon India** settlement-to-bank reconciliation.
+<p align="center">
+  <strong>Know what you earned, what you should have received, what actually reached your bank, and what still needs investigation.</strong>
+</p>
+
+<p align="center">
+  <a href="#quickstart-local-first">Quickstart</a> &middot;
+  <a href="#report-preview">Report Preview</a> &middot;
+  <a href="#how-it-works">Architecture</a> &middot;
+  <a href="#what-payoutos-does-not-do">Boundaries</a> &middot;
+  <a href="CONTRIBUTING.md">Contributing</a>
+</p>
+
+---
+
+**PayoutOS** is an open-source, local-first **Amazon India settlement reconciliation and financial investigation engine**. It reconciles marketplace settlement reports, orders, and bank statement CSVs using deterministic `Decimal` arithmetic—turning unexplained payout differences into **evidence-backed investigation cases** with source-row traceability.
 
 > [!NOTE]
-> **Project status:** Working v0.1 MVP (local-first CLI, canonical event model, SQLite persistence, deterministic staged reconciliation, synthetic Amazon India fixtures, HTML/Markdown/JSON/CSV reports, and automated test suite). CSV column aliases are currently validated against documented conventions and **synthetic** fixtures — verify against real redacted Amazon India exports before production use.
+> **Status (v0.1 MVP):** Working CLI, canonical event schema, SQLite audit log, staged deterministic matcher, synthetic Amazon India dataset, HTML/Markdown/JSON/CSV reports, and 38 automated tests. Current CSV column aliases follow documented settlement conventions and **synthetic fixtures**—validate against real redacted Amazon India Seller Central exports before production use.
+
+---
+
+## Report Preview
+
+Generated directly from `payoutos reconcile` using the built-in **synthetic Amazon India demo dataset** (not real seller data):
+
+<p align="center">
+  <img src="assets/screenshots/report-summary.png" alt="PayoutOS HTML reconciliation report summary showing expected settlement INR 37222.00, matched payouts INR 32550.00, unexplained variance INR 4672.00, and matched settlement table" width="100%" />
+</p>
+
+<details>
+  <summary><strong>View full-page report screenshot (includes Exception &amp; Investigation Register)</strong></summary>
+  <br />
+  <p align="center">
+    <img src="assets/screenshots/report-full.png" alt="Full PayoutOS reconciliation report with matched settlement payouts and evidence-backed exception register" width="100%" />
+  </p>
+</details>
 
 ---
 
 ## 1. What business problem does this solve?
 
-E-commerce sellers operate across marketplaces, payment gateways, fulfilment providers, and banks. Those systems rarely agree on the same period:
+Every month, Indian Amazon sellers and their accountants deal with the same payout discrepancy problem:
 
-- Orders are recorded as sales before funds are settled.
-- Marketplace commissions, fulfilment/shipping charges, and advertising deductions come out of settlements.
-- Refunds issued in one period often belong to orders from an earlier period.
-- Reserves are withheld and released weeks later.
-- Bank deposits combine multiple settlements—or split one settlement across transfers.
+- **Gross sales ≠ bank deposits** — orders are recorded before payouts settle.
+- **Fees & deductions** — referral fees, closing fees, FBA/Easy Ship charges, ads, and TCS/TDS reduce net settlement.
+- **Cross-period refunds** — a refund posted in one cycle often belongs to an order sold weeks earlier.
+- **Reserves** — withheld funds reduce today's payout and release in a later cycle.
+- **Split & combined bank deposits** — one bank credit can bundle multiple settlements, or one settlement can split across transfers.
 
-Most reconciliation tools stop at producing a list of **unmatched rows**. The owner or bookkeeper is left to investigate every exception manually.
-
-PayoutOS converts unexplained settlement differences into **evidence-backed investigation cases**, linking every finding back to original source rows and separating confirmed facts from open hypotheses.
+Most reconciliation spreadsheets stop at dumping **unmatched rows**. PayoutOS moves from **Data → Difference → Explanation → Evidence → Decision → Resolution**, preserving exact source file and row references for every finding.
 
 ---
 
 ## 2. What input files does it support?
 
-Initial target inputs (CSV, local-first):
-
-| File | Purpose | Status |
+| Input CSV | Purpose | Status |
 | :--- | :--- | :--- |
-| Amazon India Settlement Report | Credits, fees, refunds, reserves, adjustments, payout totals | Planned (P0) |
-| Amazon India Orders Report | Order-level lifecycle context and delivery references | Planned (P0) |
-| Bank Statement CSV | Actual deposits received in the seller's bank account | Planned (P0) |
-| Returns / Refunds Report (optional) | Cross-period refund tracing and verification | Planned (P0) |
+| **Amazon India Settlement Report** | Credits, refunds, fees, fulfilment charges, ads, tax deductions, reserves, adjustments | Supported (synthetic/documented v2 schema) |
+| **Amazon India Orders Report** | Order lifecycle context & cross-period refund linking (informational; never double-counted) | Supported |
+| **Bank Statement CSV** | Actual bank credits/debits (single signed `amount` column **or** split `credit`/`debit`) | Supported |
+| **Returns / Refunds Report** | Dedicated returns export adapter | Planned (P1) |
 
-Post-MVP planned adapters: Shopify (P1), Flipkart (P1).
+Post-MVP roadmap: **Shopify** (P1), **Flipkart** (P1).
 
 ---
 
 ## 3. What output does it generate?
 
-Every reconciliation run is designed to produce:
+Every `payoutos reconcile` run writes four auditable artifacts locally:
 
-1. **Canonical Financial Events** — Normalised records preserving original amounts (decimal arithmetic only), dates, descriptions, file fingerprints, and source row provenance.
-2. **Traceable Matches** — Staged deterministic matches (exact reference → transaction ID → exact amount/date → windowed amount → split/combined payout → rule-based relationship inference → human review). Each match records its method, variance, and applied rule.
-3. **Exception & Investigation Cases** — Unresolved differences classified as timing differences, reserve movements, refund adjustments, fee discrepancies, missing events, duplicate events, bank mismatches, possible incorrect deductions, or unclassified items.
-4. **Owner Summary Report** — Expected settlement vs. actual bank deposits, reconciled amount, unexplained variance, aging of unresolved cases, and actions requiring human approval.
-5. **Audit Log** — Complete record of imports, rule versions, classifications, and reviewer decisions.
+1. **`reconciliation_report.html`** — Autoescaped (XSS-safe) shareable report with summary cards, scope notice, matched payouts, and exception register.
+2. **`reconciliation_report.md`** — Clean Markdown summary for Git, Notion, or finance review notes.
+3. **`reconciliation_summary.json`** — Machine-readable summary, matches, relationship links, cases, and import errors.
+4. **`exception_register.csv`** — Spreadsheet-safe (formula-injection protected) register sorted by deterministic priority score.
+
+Plus a local SQLite workspace (`payoutos.db`, WAL mode) with SHA-256 file fingerprinting, `UNIQUE(idempotency_key)` deduplication, and an append-only `audit_log`.
 
 ---
 
 ## 4. Can I run it locally?
 
-**Yes — local-first by design.**
+**Yes — 100% local-first, zero external LLM calls, zero network access required after install.**
 
-PayoutOS is built so sellers, accountants, and developers can inspect the rules and run reconciliations on their own machines without sending financial data to an external LLM or cloud vendor by default.
-
-Target developer workflow (once the Python core ships):
+### Quickstart (local-first)
 
 ```bash
-# Install dependencies (Python 3.12+ and uv required)
+# Prerequisites: Python 3.12+ and uv
 uv sync --python 3.12 --dev
 
-# 1. Generate synthetic Amazon India CSVs + ground_truth.json
+# 1. Generate clearly labelled synthetic Amazon India CSVs + ground_truth.json
 uv run payoutos generate-synthetic --out ./data/synthetic
 
-# 2. Validate CSV headers, dates, and Decimal amounts
+# 2. Validate headers, dates, currencies (INR), and Decimal amounts
 uv run payoutos validate \
   --settlement ./data/synthetic/amazon_settlement.csv \
   --orders ./data/synthetic/amazon_orders.csv \
@@ -87,99 +123,152 @@ uv run payoutos reconcile \
   --bank ./data/synthetic/bank_statement.csv \
   --output ./reports \
   --workspace ./payoutos.db \
-  --period 2026-12-demo
+  --period 2026-12-demo \
+  --as-of 2026-12-16
 
-# 5. Review open investigation cases and record a human decision
+# 5. Inspect open investigation cases and record a human decision
 uv run payoutos cases list --workspace ./payoutos.db
 uv run payoutos summary --workspace ./payoutos.db
 ```
 
-### Run tests & quality checks
-
-```bash
-uv run pytest
-uv run ruff check src tests
-uv run mypy --strict src
-```
-
-**Planned privacy guarantee:** No financial records leave your machine or are sent to external AI models without explicit opt-in consent.
-
----
-
-## 5. What does it NOT do?
-
-To keep financial integrity and liability boundaries clear, PayoutOS explicitly **does not**:
-
-- Replace your accounting software (Tally, Zoho Books, QuickBooks, etc.).
-- Produce tax returns or provide GST/tax advisory.
-- Make autonomous accounting entries or write to your ledger automatically.
-- Automatically submit marketplace dispute claims without human approval.
-- Treat an unexplained variance as guaranteed recoverable money.
-- Silently force ambiguous transaction matches.
-- Use LLMs to modify financial amounts or invent missing facts.
-
----
-
-## Architecture overview
-
-PayoutOS separates financial truth into three strict layers:
-
-1. **Observed facts** — Immutable records parsed directly from source CSVs (decimal arithmetic only, 100% row traceability).
-2. **Expected financial treatment** — Versioned, platform-specific rules (fee schedules, refund rules, reserve lifecycle, settlement timing).
-3. **Investigation hypotheses** — Competing explanations with supporting/contradictory evidence awaiting human review.
-
-### Investigation state machine
+### Example CLI output (synthetic demo)
 
 ```text
-detected -> evidence_gathering -> hypothesis_generated -> human_review
-         -> validated -> action_required -> submitted_or_monitored -> resolved
+Run complete: run_2c17f8b77d (period: 2026-12-synthetic-demo)
+  Events:      32 (dups skipped: 1, errors: 1)
+  Expected:    INR 37222.00
+  Bank total:  INR 34772.00
+  Matched:     INR 32550.00 across 7 payout match(es)
+  Unexplained: INR 4672.00
+  Exceptions:  9
+  Reports:     ./reports/reconciliation_report.md, ./reports/reconciliation_report.html
 ```
 
-Additional terminal states: `explained_legitimate`, `not_actionable`, `written_off_with_approval`.
+*(Here, `INR 4,672.00` consists of two ambiguous identical `₹1,111.00` settlements intentionally refused auto-match plus one `₹2,450.00` timing cutoff awaiting deposit. It is **not** labelled as money owed.)*
+
+---
+
+## 5. What does PayoutOS NOT do?
+
+To keep financial integrity and liability boundaries crystal clear, PayoutOS explicitly does **not**:
+
+- Replace accounting software (Tally, Zoho Books, QuickBooks, etc.).
+- Produce tax returns or provide GST/tax advisory.
+- Make autonomous accounting entries or write to your ledger automatically.
+- Submit marketplace dispute claims without explicit human approval.
+- Treat an unexplained variance as guaranteed recoverable money or money owed.
+- Silently force ambiguous transaction matches.
+- Use LLMs to modify financial amounts or send your CSVs to external APIs.
+
+---
+
+## How it works
+
+### Deterministic reconciliation pipeline
+
+```mermaid
+flowchart LR
+    A["CSV Exports<br/>(Settlement · Orders · Bank)"] --> B["SHA-256 Fingerprinter<br/>& Schema Validator"]
+    B --> C["Versioned Adapters<br/>(Decimal + Row Provenance)"]
+    C --> D["Canonical Events<br/>(SQLite + Audit Log)"]
+    D --> E["Financial Invariants<br/>& Health Check (0–100)"]
+    D --> F["Staged Matcher<br/>(Stages 1–6)"]
+    F --> G["Exception Classifier<br/>& Investigation Cases"]
+    G --> H["Human CLI Review<br/>(Guarded Transitions)"]
+    E --> I["Reports<br/>(HTML · MD · JSON · CSV)"]
+    H --> I
+```
+
+### Staged matching (zero silent guesses)
+
+| Stage | Method | Guardrail |
+| :--- | :--- | :--- |
+| 1 | `exact_external_ref` | Matching UTR/payout ref **and** exact total equality; conflicts escalate |
+| 2 | `exact_transaction_id` | Whole-token `settlement_id` in bank narration, exact amount, **and** `bank_date >= start_date` |
+| 3 | `exact_amount_and_date` | Unique 1:1 exact amount and expected deposit date only |
+| 4 | `amount_with_date_window` | Unique 1:1 within configurable `payout_lag_days` |
+| 5 | `split_or_combined_payout` | Bounded subset-sum (`N:1` combined, `1:N` split); **refused** if competing candidates exist |
+| 6 | `rule_relationship_inference` | Explanatory links (`refund -> order`, `reserve_release -> reserve_withheld` FIFO) |
+| 7 | `human_review` | Everything ambiguous or unmatched becomes an evidence-linked `InvestigationCase` |
+
+### Investigation case lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> detected
+    detected --> evidence_gathering
+    evidence_gathering --> hypothesis_generated
+    hypothesis_generated --> human_review
+    human_review --> validated
+    human_review --> explained_legitimate
+    human_review --> not_actionable
+    human_review --> written_off_with_approval
+    human_review --> evidence_gathering
+    validated --> action_required
+    action_required --> submitted_or_monitored
+    submitted_or_monitored --> resolved
+    submitted_or_monitored --> not_actionable
+    submitted_or_monitored --> written_off_with_approval
+```
+
+Any transition into a terminal state requires a non-empty `reviewer`, `reason`, and `evidence_note` recorded in `audit_log`.
+
+---
+
+## Three layers of financial truth
+
+1. **Observed facts** — Immutable records parsed directly from source CSVs (`Decimal` only, verbatim row JSON preserved).
+2. **Expected treatment** — Versioned rules for settlement conservation, fee caps, reserves, and payout lag windows.
+3. **Investigation hypotheses** — Proposed causes explicitly separated from facts until reviewed by a human or accountant.
 
 ---
 
 ## Open-source vs. managed service
 
-The **Apache-2.0 open-source core** is built to be independently useful. We do not artificially cripple matching, invariants, or local reporting.
+The **Apache-2.0 core** is built to be independently useful.
 
-| Layer | Open Source (Apache-2.0) | Managed Service (Commercial) |
+| Capability | Open Source (Apache-2.0) | Managed Service (Commercial) |
 | :--- | :--- | :--- |
-| Canonical event schema | Included | Uses OSS core |
-| CSV parsers & normalisation | Included | Custom adapters as needed |
-| Deterministic reconciliation & invariants | Included | Operated for you |
-| Exception framework & synthetic dataset | Included | Extended with client history |
-| CLI & local dashboard | Included | Hosted multi-tenant option |
-| Human investigation & QA | Self-operated | Included with SLA |
-| Scheduled ingestion & weekly owner reports | DIY | Included |
-| Multi-client workflows for accounting firms | — | White-label partner option |
+| Canonical event schema & Decimal invariants | Included | Uses OSS core |
+| CSV parsers & local SQLite audit trail | Included | Custom adapters as needed |
+| Deterministic reconciliation & exception register | Included | Operated for you |
+| Synthetic Amazon India dataset & CLI | Included | Extended with client history |
+| HTML / Markdown / JSON / CSV reports | Included | Weekly owner reporting |
+| Human exception review & QA | Self-operated | Included with SLA |
+| Multi-client accounting firm workflows | — | White-label partner option |
 
 > **The distinction:** Open source gives you the machinery. The managed service takes responsibility for operating it, reviewing exceptions with qualified domain support, and delivering ongoing financial clarity.
 
 ---
 
-## Repository docs
+## Development & testing
 
+```bash
+uv run pytest               # 38 unit, integration, adversarial & Hypothesis tests
+uv run ruff check src tests # Lint & style checks
+uv run mypy --strict src    # Strict static type checking
+```
+
+---
+
+## Documentation & strategy
+
+- [Technical Implementation Spec (v0.1)](docs/specs/technical-spec-v0.1.md)
 - [Website Architecture & Messaging](docs/strategy/website-architecture-and-messaging.md)
-- [Homepage Copy & Wireframe](docs/marketing/homepage.md)
-- [Amazon India Landing Page](docs/marketing/amazon-india-landing-page.md)
+- [Amazon India Landing Page Copy](docs/marketing/amazon-india-landing-page.md)
 - [Lead Magnet Spec: Marketplace Settlement Health Check](docs/marketing/lead-magnet-settlement-health-check.md)
+- [Frozen Phase 1 Decisions](docs/strategy/clarifying-questions.md)
 
 ---
 
-## How to contribute
+## Contributing
 
-High-leverage contributions come from **domain reality**, not generic features:
-
-- Add a real-world (redacted/synthetic) Amazon India settlement edge case fixture.
-- Document a known platform report quirk or fee deduction pattern.
-- Improve a reconciliation invariant or exception classification rule.
-- Design or review a CSV parser for Shopify or Flipkart (post-MVP).
-
-See upcoming `CONTRIBUTING.md` once the core schema lands.
-
----
+The highest-value contributions come from **domain reality**—anonymised settlement fixtures, report quirks, fee rules, and edge-case invariants. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
-Apache-2.0 (see `LICENSE` when added alongside initial code release).
+Apache-2.0 — see [LICENSE](LICENSE).
+
+<p align="center">
+  <img src="assets/logo.svg" alt="PayoutOS" width="36" height="36" />
+</p>
