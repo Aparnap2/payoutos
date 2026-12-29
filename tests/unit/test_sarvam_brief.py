@@ -89,3 +89,37 @@ def test_generate_brief_validates_mocked_sarvam_json_via_harness() -> None:
     assert brief.model == "sarvam-105b"
     assert brief.amount_at_issue == Decimal("4850.00")
     assert brief.cited_evidence_refs == ("amazon_settlement.csv:15",)
+
+
+def test_timeout_wrapped_as_sarvam_brief_error() -> None:
+    with (
+        patch("urllib.request.urlopen", side_effect=TimeoutError("timed out")),
+        pytest.raises(SarvamBriefError, match="Sarvam AI request failed"),
+    ):
+        generate_sarvam_case_brief(
+            _sample_case(), allow_external_llm=True, api_key="test-key-never-logged"
+        )
+
+
+def test_non_json_provider_reply_wrapped_as_sarvam_brief_error() -> None:
+    mock_resp = MagicMock()
+    mock_resp.read.return_value = b"<html>502 Bad Gateway</html>"
+    mock_resp.__enter__.return_value = mock_resp
+
+    with (
+        patch("urllib.request.urlopen", return_value=mock_resp),
+        pytest.raises(SarvamBriefError, match="invalid JSON"),
+    ):
+        generate_sarvam_case_brief(
+            _sample_case(), allow_external_llm=True, api_key="test-key-never-logged"
+        )
+
+
+def test_cli_allow_external_llm_help_mentions_order_ids() -> None:
+    from typer.testing import CliRunner
+
+    from payoutos.cli import app
+
+    res = CliRunner().invoke(app, ["cases", "explain", "--help"])
+    assert res.exit_code == 0
+    assert "order ID" in res.stdout or "order IDs" in res.stdout
