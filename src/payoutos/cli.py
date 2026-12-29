@@ -17,7 +17,11 @@ from payoutos.ingestion.adapters.bank_csv import parse_bank_csv
 from payoutos.ingestion.parsing_utils import CsvIngestionError
 from payoutos.investigation.sarvam_brief import SarvamBriefError, generate_sarvam_case_brief
 from payoutos.models import CaseDecision, CaseState
-from payoutos.reporting.renderer import render_health_check_markdown, write_reconciliation_reports
+from payoutos.reporting.renderer import (
+    render_health_check_html,
+    render_health_check_markdown,
+    write_reconciliation_reports,
+)
 from payoutos.storage.db import connect_workspace
 from payoutos.storage.repositories import (
     list_cases,
@@ -99,7 +103,12 @@ def health_check_cmd(
     settlement: Path = typer.Option(..., "--settlement", help="Amazon India settlement CSV."),
     bank: Path = typer.Option(..., "--bank", help="Bank statement CSV."),
     orders: Path | None = typer.Option(None, "--orders", help="Optional orders CSV."),
-    out: Path | None = typer.Option(None, "--out", "-o", help="Write Markdown report path."),
+    out: Path | None = typer.Option(
+        None,
+        "--out",
+        "-o",
+        help="Write report path (.html for styled owner report, otherwise Markdown).",
+    ),
     payout_lag_days: int = typer.Option(5, "--payout-lag-days", min=0, max=30),
 ) -> None:
     """Run read-only Marketplace Settlement Health Check (0-100 rubric)."""
@@ -119,10 +128,14 @@ def health_check_cmd(
     report = compute_health_check(
         s_res, b_res, o_res, payout_lag_days=payout_lag_days, files_analysed=files
     )
-    md = render_health_check_markdown(report)
     if out is not None:
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(md, encoding="utf-8")
+        content = (
+            render_health_check_html(report)
+            if out.suffix.lower() == ".html"
+            else render_health_check_markdown(report)
+        )
+        out.write_text(content, encoding="utf-8")
         typer.echo(f"Health check report written to {out}")
     typer.echo(
         f"Score: {report.total_score}/100 ({report.readiness_band}) | "
