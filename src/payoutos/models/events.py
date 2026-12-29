@@ -45,6 +45,7 @@ class EventType(StrEnum):
     RESERVE_RELEASE = "reserve_release"
     REIMBURSEMENT = "reimbursement"
     PROMOTION_DISCOUNT = "promotion_discount"
+    SUBSCRIPTION_FEE = "subscription_fee"
     ADJUSTMENT = "adjustment"
     UNCLASSIFIED = "unclassified"
     SETTLEMENT_TRANSFER = "settlement_transfer"

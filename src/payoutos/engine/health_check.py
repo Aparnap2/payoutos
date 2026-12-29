@@ -126,6 +126,7 @@ def compute_health_check(
             + s.adjustments
             + s.reimbursements
             + s.promotion_discounts
+            + s.subscription_fees
             + s.unclassified
             for s in settlements
         ),

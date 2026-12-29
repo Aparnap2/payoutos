@@ -237,28 +237,31 @@ def test_overlapping_and_unknown_rows_are_unclassified() -> None:
         == EventType.UNCLASSIFIED
     )
     assert (
-        classify_settlement_event_type("Refund", "ItemFees", "RefundCommission", Decimal("-1.20"))
-        == EventType.UNCLASSIFIED
-    )
-    assert (
-        classify_settlement_event_type("Refund", "ItemFees", "Commission", Decimal("5.99"))
-        == EventType.UNCLASSIFIED
-    )
-    assert (
         classify_settlement_event_type("Order", "ItemPrice", "Tax", Decimal("3.29"))
-        == EventType.UNCLASSIFIED
-    )
-    # Completely unknown row type -> UNCLASSIFIED (never silently ADJUSTMENT)
-    assert (
-        classify_settlement_event_type(
-            "other-transaction", "other-transaction", "Subscription Fee", Decimal("-49.95")
-        )
         == EventType.UNCLASSIFIED
     )
     assert (
         classify_settlement_event_type("Order", "MysteryType", "SomethingNew", Decimal("12.00"))
         == EventType.UNCLASSIFIED
     )
+
+
+def test_fixture_rows_21_22_are_refund_reversal_and_row_47_is_subscription_fee() -> None:
+    res = parse_amazon_in_settlement(FIXTURE_INR_TSV, file_id="f_rows", run_id="r_rows")
+    by_row = {e.source_row_number: e for e in res.events}
+
+    # Row 21: Refund / ItemFees / Commission (+5.99)
+    assert by_row[21].event_type == EventType.REFUND_REVERSAL
+    assert by_row[21].amount == Decimal("5.99")
+    # Row 22: Refund / ItemFees / RefundCommission (-1.20)
+    assert by_row[22].event_type == EventType.REFUND_REVERSAL
+    assert by_row[22].amount == Decimal("-1.20")
+    # Row 47: other-transaction / other-transaction / Subscription Fee (-49.95)
+    assert by_row[47].event_type == EventType.SUBSCRIPTION_FEE
+    assert by_row[47].amount == Decimal("-49.95")
+    # Row 32: Order / ItemPrice / Tax (+3.29) stays UNCLASSIFIED
+    assert by_row[32].event_type == EventType.UNCLASSIFIED
+    assert by_row[32].amount == Decimal("3.29")
 
 
 def test_unclassified_rows_raise_human_review_cases(tmp_path: Path) -> None:
@@ -278,10 +281,9 @@ def test_unclassified_rows_raise_human_review_cases(tmp_path: Path) -> None:
     unclassified_cases = [
         c for c in bundle.cases if c.classification == ExceptionClassification.UNCLASSIFIED
     ]
-    # Expected 4 unclassified rows in the INR sample:
-    # row 21 (Refund/ItemFees/Commission +5.99), row 22 (Refund/ItemFees/RefundCommission -1.20),
-    # row 32 (Order/ItemPrice/Tax +3.29), row 47 (Subscription Fee -49.95).
-    assert len(unclassified_cases) == 4
+    # Expected 1 unclassified row in the INR sample: row 32 (Order/ItemPrice/Tax +3.29).
+    assert len(unclassified_cases) == 1
+    assert unclassified_cases[0].evidence_links[0].source_row_number == 32
     assert bundle.summary.total_expected_settlement == Decimal("298.94")
     assert bundle.summary.unexplained_variance == Decimal("0.00")
 

@@ -76,6 +76,17 @@ def classify_settlement_event_type(
         return EventType.REIMBURSEMENT
     if at == "promotion":
         return EventType.PROMOTION_DISCOUNT
+    if (
+        tt == "other-transaction"
+        and at == "other-transaction"
+        and desc == "subscription fee"
+    ):
+        return EventType.SUBSCRIPTION_FEE
+    if tt == "refund":
+        if at == "itemfees" and desc in {"commission", "refundcommission"}:
+            return EventType.REFUND_REVERSAL
+        if at == "itemprice" and desc in {"principal", "refund principal"}:
+            return EventType.REFUND_REVERSAL
 
     # Collect all matching candidate rules; 0 matches or >1 conflicting matches
     # must escalate to UNCLASSIFIED for human review instead of silently guessing.
@@ -84,7 +95,7 @@ def classify_settlement_event_type(
         tt == "order" and at == "itemprice" and "shipping" in desc and amount > Decimal("0")
     )
 
-    if "refund" in tt or "chargeback" in combined or "reversal" in combined:
+    if "chargeback" in combined or "reversal" in combined:
         matched.add(EventType.REFUND_REVERSAL)
     if any(k in combined for k in ("advertising", "sponsored", "cost of advertising")):
         matched.add(EventType.ADVERTISING_DEDUCTION)

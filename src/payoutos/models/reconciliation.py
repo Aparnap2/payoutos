@@ -86,6 +86,7 @@ class SettlementSummary(BaseModel):
     adjustments: Decimal
     reimbursements: Decimal = Decimal("0")
     promotion_discounts: Decimal = Decimal("0")
+    subscription_fees: Decimal = Decimal("0")
     unclassified: Decimal = Decimal("0")
     reserve_withheld: Decimal
     reserve_released: Decimal
