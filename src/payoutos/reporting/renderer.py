@@ -352,6 +352,127 @@ def write_reconciliation_reports(bundle: ReconciliationBundle, out_dir: Path) ->
     }
 
 
+HEALTH_CHECK_HTML_TEMPLATE = """<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>PayoutOS — Marketplace Settlement Health Check</title>
+  <style>
+    :root { --bg: #f8fafc; --surface: #ffffff; --ink: #0f172a; --muted: #475569; --border: #e2e8f0; --emerald: #059669; --emerald-bg: #ecfdf5; --amber: #b45309; --amber-bg: #fffbeb; }
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; margin: 0; background: var(--bg); color: var(--ink); line-height: 1.5; }
+    .container { max-width: 1100px; margin: 0 auto; padding: 2rem 1.5rem 3rem; }
+    .header { background: linear-gradient(135deg, #0b1120, #132238); color: #f8fafc; border-radius: 14px; padding: 1.5rem 1.75rem; margin-bottom: 1.25rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+    .header h1 { margin: 0; font-size: 1.6rem; letter-spacing: -0.02em; }
+    .header p { margin: 0.3rem 0 0; color: #94a3b8; font-size: 0.9rem; }
+    .score-pill { background: rgba(16,185,129,0.18); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.35); border-radius: 999px; padding: 0.4rem 0.95rem; font-size: 0.95rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .score-pill.warn { background: rgba(245,158,11,0.18); color: #fcd34d; border-color: rgba(245,158,11,0.35); }
+    .notice { background: var(--amber-bg); border: 1px solid #fde68a; border-left: 4px solid #d97706; border-radius: 8px; padding: 0.85rem 1rem; margin: 1rem 0 1.5rem; font-size: 0.9rem; color: #78350f; }
+    .plain-summary { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 1rem 1.25rem; margin-bottom: 1.25rem; font-size: 0.95rem; }
+    h2 { font-size: 1.15rem; margin: 1.6rem 0 0.75rem; color: var(--ink); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0.9rem; margin: 1rem 0; }
+    .card { border: 1px solid var(--border); border-radius: 10px; padding: 1rem 1.1rem; background: var(--surface); }
+    .card.highlight { border-color: #a7f3d0; background: var(--emerald-bg); }
+    .card.attention { border-color: #fde68a; background: var(--amber-bg); }
+    .label { font-size: 0.78rem; color: var(--muted); font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em; }
+    .value { font-size: 1.3rem; font-weight: 700; margin-top: 0.25rem; font-variant-numeric: tabular-nums; }
+    .table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.89rem; }
+    th, td { border-bottom: 1px solid var(--border); padding: 0.7rem 0.85rem; text-align: left; vertical-align: middle; }
+    tr:last-child td { border-bottom: none; }
+    th { background: #f1f5f9; font-size: 0.76rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .bar-bg { width: 120px; height: 8px; background: #e2e8f0; border-radius: 999px; overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 0.5rem; }
+    .bar-fill { display: block; height: 100%; background: var(--emerald); border-radius: 999px; }
+    .bar-fill.warn { background: #d97706; }
+    .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .list-box { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 0.85rem 1.25rem; }
+    .list-box ul { margin: 0.25rem 0; padding-left: 1.25rem; }
+    .list-box li { margin: 0.3rem 0; font-size: 0.92rem; }
+    .footer { margin-top: 2rem; font-size: 0.8rem; color: var(--muted); text-align: center; }
+    @media print { body { background: #fff; } .container { padding: 0; } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div>
+        <h1>Marketplace Settlement Health Check</h1>
+        <p>{{ report.platform }} &middot; Period: <strong>{{ report.period_start }} to {{ report.period_end }}</strong> (Bank ends: {{ report.bank_end }})</p>
+        <p>Files: {{ report.files_analysed | join(', ') }}</p>
+      </div>
+      <div>
+        <span class="score-pill{% if report.total_score < 85 %} warn{% endif %}">Score: {{ report.total_score }} / 100</span>
+      </div>
+    </div>
+
+    <div class="plain-summary">
+      <strong>Readiness verdict:</strong> {{ report.readiness_band }}.
+      Expected net settlement is <strong>INR {{ report.expected_net_payout }}</strong>,
+      <strong>INR {{ report.matched_bank_deposits }}</strong> matched to bank deposits, and
+      <strong>INR {{ report.unexplained_variance }}</strong> remains unexplained.
+    </div>
+
+    <div class="notice">
+      <strong>Scope notice:</strong> Unexplained variance is not classified as recoverable money or money owed until verified with source evidence and human review.
+    </div>
+
+    <h2>Financial Snapshot (INR)</h2>
+    <div class="grid">
+      <div class="card"><div class="label">Gross Settlement Credits</div><div class="value">INR {{ report.gross_settlement_credits }}</div></div>
+      <div class="card"><div class="label">Refunds &amp; Reversals</div><div class="value">INR {{ report.refunds_and_reversals }}</div></div>
+      <div class="card"><div class="label">Fees, Shipping &amp; Adj.</div><div class="value">INR {{ report.fees_shipping_adjustments }}</div></div>
+      <div class="card"><div class="label">Net Reserve Movement</div><div class="value">INR {{ report.net_reserve_movement }}</div></div>
+      <div class="card"><div class="label">Expected Net Payout</div><div class="value">INR {{ report.expected_net_payout }}</div></div>
+      <div class="card highlight"><div class="label">Matched Bank Deposits</div><div class="value">INR {{ report.matched_bank_deposits }}</div></div>
+      <div class="card attention"><div class="label">Unexplained Variance</div><div class="value">INR {{ report.unexplained_variance }}</div></div>
+    </div>
+
+    <h2>Data-Quality Score Breakdown</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Dimension</th><th>Score</th><th>Visual</th><th>Detail</th></tr>
+        </thead>
+        <tbody>
+          {% for d in report.dimensions %}
+          {% set pct = (d.score * 100 // d.max_score) if d.max_score else 0 %}
+          <tr>
+            <td><strong>{{ d.name }}</strong></td>
+            <td class="num">{{ d.score }} / {{ d.max_score }}</td>
+            <td><span class="bar-bg"><span class="bar-fill{% if pct < 75 %} warn{% endif %}" style="width: {{ pct }}%;"></span></span><span class="num">{{ pct }}%</span></td>
+            <td>{{ d.detail }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if report.warnings %}
+    <h2>Data Warnings</h2>
+    <div class="list-box">
+      <ul>{% for w in report.warnings %}<li>{{ w }}</li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+
+    <h2>Recommended Next Steps</h2>
+    <div class="list-box">
+      <ul>{% for step in report.recommended_next_steps %}<li>{{ step }}</li>{% endfor %}</ul>
+    </div>
+
+    <div class="footer">Generated locally by PayoutOS &middot; Read-only diagnostic &middot; Decimal arithmetic only &middot; Apache-2.0</div>
+  </div>
+</body>
+</html>
+"""
+
+
+def render_health_check_html(report: HealthCheckReport) -> str:
+    """Render HealthCheckReport as an autoescaped owner-friendly HTML diagnostic."""
+    env = Environment(autoescape=select_autoescape(["html", "xml"]))
+    template = env.from_string(HEALTH_CHECK_HTML_TEMPLATE)
+    return template.render(report=report)
+
+
 def render_health_check_markdown(report: HealthCheckReport) -> str:
     """Render HealthCheckReport as a readable Markdown diagnostic."""
     lines = [
