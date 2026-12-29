@@ -124,6 +124,9 @@ def compute_health_check(
             + s.advertising_deductions
             + s.tax_deductions
             + s.adjustments
+            + s.reimbursements
+            + s.promotion_discounts
+            + s.unclassified
             for s in settlements
         ),
         Decimal("0"),

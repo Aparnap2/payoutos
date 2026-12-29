@@ -69,6 +69,11 @@ def parse_date(raw: str | None) -> date:
     raise ValueError(f"Unsupported date format: {raw!r}")
 
 
+def detect_delimiter(header_line: str) -> str:
+    """Detect tab vs comma delimiter from a file's header line."""
+    return "\t" if header_line.count("\t") > header_line.count(",") else ","
+
+
 def normalise_header(header: str) -> str:
     """Normalise CSV header name for resilient alias lookup."""
     return header.strip().lstrip("\ufeff").lower().replace("_", "-").replace(" ", "-")

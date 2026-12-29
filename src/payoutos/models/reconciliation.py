@@ -84,6 +84,9 @@ class SettlementSummary(BaseModel):
     advertising_deductions: Decimal
     tax_deductions: Decimal
     adjustments: Decimal
+    reimbursements: Decimal = Decimal("0")
+    promotion_discounts: Decimal = Decimal("0")
+    unclassified: Decimal = Decimal("0")
     reserve_withheld: Decimal
     reserve_released: Decimal
     expected_settlement: Decimal
