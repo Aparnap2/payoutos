@@ -411,4 +411,45 @@ def build_investigation_cases(
                 )
             )
 
+    # 8. Unclassified or conflicting-rule settlement rows (zero silent guesses)
+    for evt in events:
+        if evt.event_type == EventType.UNCLASSIFIED:
+            age = max(0, (as_of_date - evt.event_date).days)
+            cases.append(
+                InvestigationCase(
+                    case_id=_next_case_id(),
+                    run_id=run_id,
+                    classification=ExceptionClassification.UNCLASSIFIED,
+                    state=CaseState.HUMAN_REVIEW,
+                    amount_at_issue=abs(evt.amount),
+                    event_date=evt.event_date,
+                    age_days=age,
+                    priority_score=compute_priority_score(
+                        evt.amount, EvidenceStrength.MEDIUM, age
+                    ),
+                    title=f"Unclassified settlement row: {evt.description}",
+                    explanation=(
+                        f"Row {evt.source_row_number} ({evt.original_filename}) for INR "
+                        f"{evt.amount} matched no single unambiguous rule and was NOT silently "
+                        f"guessed as an adjustment or credit."
+                    ),
+                    uncertainty_note=(
+                        "Included in settlement totals for conservation; category requires "
+                        "human confirmation against the source report."
+                    ),
+                    recommended_next_step=(
+                        "Review transaction-type, amount-type, and amount-description in the "
+                        "source export and confirm the proper event category."
+                    ),
+                    evidence_links=(
+                        CaseEvidenceLink(
+                            event_id=evt.event_id,
+                            original_filename=evt.original_filename,
+                            source_row_number=evt.source_row_number,
+                            evidence_role=EvidenceRole.PRIMARY,
+                        ),
+                    ),
+                )
+            )
+
     return sorted(cases, key=lambda c: (-c.priority_score, c.case_id))

@@ -12,6 +12,7 @@ from payoutos.ingestion.adapters.base import ParseResult
 from payoutos.ingestion.fingerprint import build_idempotency_key, deterministic_event_id
 from payoutos.ingestion.parsing_utils import (
     CsvIngestionError,
+    detect_delimiter,
     ensure_safe_file,
     normalise_header,
     parse_date,
@@ -48,7 +49,10 @@ def parse_bank_csv(
     row_count = 0
 
     with path.open("r", encoding="utf-8-sig", newline="") as handle:
-        reader = csv.DictReader(handle)
+        header_line = handle.readline()
+        delimiter = detect_delimiter(header_line)
+        handle.seek(0)
+        reader = csv.DictReader(handle, delimiter=delimiter)
         if not reader.fieldnames:
             raise CsvIngestionError(f"CSV file has no header row: {path}")
 

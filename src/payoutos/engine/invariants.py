@@ -24,6 +24,10 @@ SETTLEMENT_COMPONENT_TYPES: frozenset[EventType] = frozenset(
         EventType.ADVERTISING_DEDUCTION,
         EventType.TAX_DEDUCTION,
         EventType.ADJUSTMENT,
+        EventType.REIMBURSEMENT,
+        EventType.PROMOTION_DISCOUNT,
+        EventType.SUBSCRIPTION_FEE,
+        EventType.UNCLASSIFIED,
         EventType.RESERVE_WITHHELD,
         EventType.RESERVE_RELEASE,
     }
@@ -58,6 +62,10 @@ def summarize_settlements(
         ads = _sum(EventType.ADVERTISING_DEDUCTION)
         taxes = _sum(EventType.TAX_DEDUCTION)
         adjustments = _sum(EventType.ADJUSTMENT)
+        reimbursements = _sum(EventType.REIMBURSEMENT)
+        promotion_discounts = _sum(EventType.PROMOTION_DISCOUNT)
+        subscription_fees = _sum(EventType.SUBSCRIPTION_FEE)
+        unclassified = _sum(EventType.UNCLASSIFIED)
         reserve_withheld = _sum(EventType.RESERVE_WITHHELD)
         reserve_released = _sum(EventType.RESERVE_RELEASE)
 
@@ -69,6 +77,10 @@ def summarize_settlements(
             + ads
             + taxes
             + adjustments
+            + reimbursements
+            + promotion_discounts
+            + subscription_fees
+            + unclassified
             + reserve_withheld
             + reserve_released
         )
@@ -102,6 +114,10 @@ def summarize_settlements(
                 advertising_deductions=ads,
                 tax_deductions=taxes,
                 adjustments=adjustments,
+                reimbursements=reimbursements,
+                promotion_discounts=promotion_discounts,
+                subscription_fees=subscription_fees,
+                unclassified=unclassified,
                 reserve_withheld=reserve_withheld,
                 reserve_released=reserve_released,
                 expected_settlement=expected,

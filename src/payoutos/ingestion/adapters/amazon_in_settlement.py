@@ -17,6 +17,7 @@ from payoutos.ingestion.adapters.base import ParseResult
 from payoutos.ingestion.fingerprint import build_idempotency_key, deterministic_event_id
 from payoutos.ingestion.parsing_utils import (
     CsvIngestionError,
+    detect_delimiter,
     ensure_safe_file,
     normalise_header,
     parse_date,
@@ -71,24 +72,56 @@ def classify_settlement_event_type(
 
     if "reserve" in combined:
         return EventType.RESERVE_WITHHELD if amount < Decimal("0") else EventType.RESERVE_RELEASE
-    if "refund" in tt or "chargeback" in combined or "reversal" in combined:
-        return EventType.REFUND_REVERSAL
+    if "reimbursement" in combined:
+        return EventType.REIMBURSEMENT
+    if at == "promotion":
+        return EventType.PROMOTION_DISCOUNT
+    if (
+        tt == "other-transaction"
+        and at == "other-transaction"
+        and desc == "subscription fee"
+    ):
+        return EventType.SUBSCRIPTION_FEE
+    if tt == "refund":
+        if at == "itemfees" and desc in {"commission", "refundcommission"}:
+            return EventType.REFUND_REVERSAL
+        if at == "itemprice" and desc in {"principal", "refund principal"}:
+            return EventType.REFUND_REVERSAL
+
+    # Collect all matching candidate rules; 0 matches or >1 conflicting matches
+    # must escalate to UNCLASSIFIED for human review instead of silently guessing.
+    matched: set[EventType] = set()
+    is_shipping_credit = (
+        tt == "order" and at == "itemprice" and "shipping" in desc and amount > Decimal("0")
+    )
+
+    if "chargeback" in combined or "reversal" in combined:
+        matched.add(EventType.REFUND_REVERSAL)
     if any(k in combined for k in ("advertising", "sponsored", "cost of advertising")):
-        return EventType.ADVERTISING_DEDUCTION
+        matched.add(EventType.ADVERTISING_DEDUCTION)
     if any(k in combined for k in ("tcs", "tds", "tax", "igst", "cgst", "sgst", "gst")):
-        return EventType.TAX_DEDUCTION
-    if any(
-        k in combined
-        for k in ("fba", "easy ship", "shipping", "weight handling", "pick & pack", "storage")
+        matched.add(EventType.TAX_DEDUCTION)
+    if (
+        any(
+            k in combined
+            for k in ("fba", "easy ship", "shipping", "weight handling", "pick & pack", "storage")
+        )
+        and not is_shipping_credit
     ):
         if "shipping" in at and amount > Decimal("0"):
-            return EventType.SETTLEMENT_CREDIT
-        return EventType.FULFILMENT_SHIPPING_FEE
-    if any(k in combined for k in ("commission", "referral", "closing fee", "itemfees")):
-        return EventType.MARKETPLACE_FEE
-    if "order" in tt and ("itemprice" in at or "principal" in desc or amount > Decimal("0")):
-        return EventType.SETTLEMENT_CREDIT
-    return EventType.ADJUSTMENT
+            matched.add(EventType.SETTLEMENT_CREDIT)
+        else:
+            matched.add(EventType.FULFILMENT_SHIPPING_FEE)
+    if any(k in combined for k in ("commission", "referral", "closing fee")) or (
+        "itemfees" in at and EventType.FULFILMENT_SHIPPING_FEE not in matched
+    ):
+        matched.add(EventType.MARKETPLACE_FEE)
+    if tt == "order" and at == "itemprice" and amount > Decimal("0"):
+        matched.add(EventType.SETTLEMENT_CREDIT)
+
+    if len(matched) == 1:
+        return next(iter(matched))
+    return EventType.UNCLASSIFIED
 
 
 def parse_amazon_in_settlement(
@@ -104,7 +137,10 @@ def parse_amazon_in_settlement(
     seen_header_totals: dict[str, Decimal] = {}
 
     with path.open("r", encoding="utf-8-sig", newline="") as handle:
-        reader = csv.DictReader(handle)
+        header_line = handle.readline()
+        delimiter = detect_delimiter(header_line)
+        handle.seek(0)
+        reader = csv.DictReader(handle, delimiter=delimiter)
         if not reader.fieldnames:
             raise CsvIngestionError(f"CSV file has no header row: {path}")
 
