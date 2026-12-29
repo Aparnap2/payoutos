@@ -1,4 +1,8 @@
 <p align="center">
+  <img src="assets/logo.svg" alt="PayoutOS 3D logo" width="128" height="128" />
+</p>
+
+<p align="center">
   <img src="assets/banner.svg" alt="PayoutOS — Open-source marketplace settlement reconciliation and financial investigation engine for Amazon India sellers" width="100%" />
 </p>
 

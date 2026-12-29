@@ -1,24 +1,146 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="PayoutOS logo">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="PayoutOS 3D logo">
   <defs>
-    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#0f172a"/>
-      <stop offset="100%" stop-color="#1e293b"/>
+    <!-- Ambient backdrop glow -->
+    <radialGradient id="ambient" cx="50%" cy="42%" r="50%">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#10b981" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Floating rounded-square 3D plinth -->
+    <linearGradient id="plinthEdge" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#09101d"/>
+      <stop offset="50%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#060b14"/>
     </linearGradient>
-    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="100%">
+    <linearGradient id="plinthFace" x1="10%" y1="0%" x2="90%" y2="100%">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="48%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#080e1a"/>
+    </linearGradient>
+    <linearGradient id="plinthRim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#475569"/>
+      <stop offset="50%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#10b981" stop-opacity="0.55"/>
+    </linearGradient>
+
+    <!-- Left 3D slate pillar (Expected Settlement) -->
+    <linearGradient id="slateTop" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#e2e8f0"/>
+      <stop offset="100%" stop-color="#94a3b8"/>
+    </linearGradient>
+    <linearGradient id="slateFront" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#94a3b8"/>
+      <stop offset="100%" stop-color="#475569"/>
+    </linearGradient>
+    <linearGradient id="slateSide" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#64748b"/>
+      <stop offset="100%" stop-color="#334155"/>
+    </linearGradient>
+
+    <!-- Right 3D emerald pillar (Verified Bank Deposit) -->
+    <linearGradient id="emTop" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#a7f3d0"/>
+      <stop offset="100%" stop-color="#34d399"/>
+    </linearGradient>
+    <linearGradient id="emFront" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#34d399"/>
+      <stop offset="55%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#047857"/>
+    </linearGradient>
+    <linearGradient id="emSide" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#059669"/>
+      <stop offset="100%" stop-color="#064e3b"/>
+    </linearGradient>
+
+    <!-- Floating bridge blocks -->
+    <linearGradient id="brLightTop" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="100%" stop-color="#cbd5e1"/>
+    </linearGradient>
+    <linearGradient id="brLightFront" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#cbd5e1"/>
+      <stop offset="100%" stop-color="#64748b"/>
+    </linearGradient>
+    <linearGradient id="brEmTop" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#6ee7b7"/>
+      <stop offset="100%" stop-color="#10b981"/>
+    </linearGradient>
+    <linearGradient id="brEmFront" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#10b981"/>
-      <stop offset="100%" stop-color="#059669"/>
+      <stop offset="100%" stop-color="#065f46"/>
     </linearGradient>
+
+    <!-- Ground shadow -->
+    <radialGradient id="dropShadow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#020617" stop-opacity="0.72"/>
+      <stop offset="70%" stop-color="#020617" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#020617" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="innerSpec" cx="28%" cy="18%" r="55%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
   </defs>
-  <rect x="4" y="4" width="120" height="120" rx="26" fill="url(#bg)"/>
-  <rect x="4" y="4" width="120" height="120" rx="26" fill="none" stroke="#334155" stroke-width="2"/>
-  <!-- Left ledger bar (expected settlement) -->
-  <rect x="26" y="32" width="18" height="64" rx="5" fill="#94a3b8"/>
-  <!-- Middle bridge bars (reconciliation flow) -->
-  <rect x="52" y="44" width="24" height="10" rx="4" fill="#e2e8f0"/>
-  <rect x="52" y="60" width="16" height="10" rx="4" fill="#cbd5e1"/>
-  <rect x="52" y="76" width="24" height="10" rx="4" fill="#10b981"/>
-  <!-- Right ledger bar (verified bank deposit) -->
-  <rect x="84" y="32" width="18" height="64" rx="5" fill="url(#accent)"/>
-  <!-- Verification dot -->
-  <circle cx="93" cy="46" r="4" fill="#ecfdf5"/>
+
+  <!-- Soft outer glow & floor shadow -->
+  <circle cx="128" cy="118" r="118" fill="url(#ambient)"/>
+  <ellipse cx="128" cy="232" rx="86" ry="14" fill="url(#dropShadow)"/>
+
+  <!-- 3D extruded rounded-square badge -->
+  <rect x="26" y="34" width="204" height="196" rx="44" fill="url(#plinthEdge)"/>
+  <rect x="26" y="20" width="204" height="196" rx="44" fill="url(#plinthFace)"/>
+  <rect x="26" y="20" width="204" height="196" rx="44" fill="url(#innerSpec)"/>
+  <rect x="27" y="21" width="202" height="194" rx="43" fill="none" stroke="url(#plinthRim)" stroke-width="2.5"/>
+
+  <!-- Ground contact shadows inside badge -->
+  <ellipse cx="82" cy="180" rx="26" ry="7" fill="#020617" opacity="0.65"/>
+  <ellipse cx="176" cy="180" rx="28" ry="8" fill="#022c22" opacity="0.8"/>
+
+  <!-- Left 3D isometric pillar (Expected Settlement) -->
+  <g>
+    <!-- Front face -->
+    <polygon points="60,78 86,88 86,178 60,168" fill="url(#slateFront)"/>
+    <!-- Right depth face -->
+    <polygon points="86,88 102,80 102,170 86,178" fill="url(#slateSide)"/>
+    <!-- Top lit face -->
+    <polygon points="60,78 76,70 102,80 86,88" fill="url(#slateTop)"/>
+    <!-- Crisp bevel highlight -->
+    <polyline points="60,78 86,88 86,178" fill="none" stroke="#f8fafc" stroke-opacity="0.45" stroke-width="1"/>
+  </g>
+
+  <!-- Middle 3D floating reconciliation bridge bars -->
+  <!-- Top bar (white/slate) -->
+  <g>
+    <polygon points="107,95 141,105 141,117 107,107" fill="url(#brLightFront)"/>
+    <polygon points="141,105 151,99 151,111 141,117" fill="#475569"/>
+    <polygon points="107,95 117,89 151,99 141,105" fill="url(#brLightTop)"/>
+  </g>
+  <!-- Middle bar (shortened — exception/variance cue) -->
+  <g>
+    <polygon points="107,121 131,128 131,140 107,133" fill="#94a3b8"/>
+    <polygon points="131,128 141,122 141,134 131,140" fill="#334155"/>
+    <polygon points="107,121 117,115 141,122 131,128" fill="#e2e8f0"/>
+  </g>
+  <!-- Bottom bar (emerald — verified cash bridge) -->
+  <g>
+    <polygon points="107,146 144,157 144,169 107,158" fill="url(#brEmFront)"/>
+    <polygon points="144,157 154,151 154,163 144,169" fill="#064e3b"/>
+    <polygon points="107,146 117,140 154,151 144,157" fill="url(#brEmTop)"/>
+  </g>
+
+  <!-- Right 3D isometric pillar (Verified Bank Deposit) -->
+  <g>
+    <!-- Front face -->
+    <polygon points="154,70 180,80 180,178 154,168" fill="url(#emFront)"/>
+    <!-- Right depth face -->
+    <polygon points="180,80 196,72 196,170 180,178" fill="url(#emSide)"/>
+    <!-- Top lit face -->
+    <polygon points="154,70 170,62 196,72 180,80" fill="url(#emTop)"/>
+    <!-- Crisp bevel highlight -->
+    <polyline points="154,70 180,80 180,178" fill="none" stroke="#d1fae5" stroke-opacity="0.7" stroke-width="1.2"/>
+    <!-- Floating verification orb above top face -->
+    <ellipse cx="175" cy="54" rx="8" ry="2.5" fill="#022c22" opacity="0.45"/>
+    <circle cx="175" cy="49" r="6" fill="#10b981"/>
+    <circle cx="173" cy="47" r="2.2" fill="#ecfdf5"/>
+  </g>
 </svg>
