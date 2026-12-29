@@ -1,11 +1,14 @@
 """Strict Pydantic v2 harness enforcing financial AI safety boundaries at runtime.
 
 Guarantees:
-  - Untrusted CSV-derived fields are isolated inside ``<untrusted_case_data>``.
-  - Every LLM response must parse into ``StructuredInvestigationBrief``.
+  - Untrusted CSV-derived fields are JSON-escaped (``<`` / ``>``) and isolated
+    inside ``<untrusted_case_data>``.
+  - Every LLM response must parse into ``StructuredBriefPayload``.
   - ``amount_at_issue`` and ``currency`` MUST match the deterministic case exactly.
-  - Every cited evidence ref MUST exist in ``case.evidence_links`` (zero hallucinations).
-  - Unsupported financial claims (money owed, guaranteed recovery, fraud) are rejected.
+  - Every cited evidence ref MUST exist in ``case.evidence_links``, and free-text
+    amounts, order IDs, and ``file:row`` references must appear in the case payload.
+  - Forbidden-phrase blocking (recovery claims, refund mandates, GST/tax-credit
+    advice) is best-effort and does not replace human review.
 """
 
 from __future__ import annotations
@@ -23,11 +26,30 @@ PROMPT_VERSION = "brief_harness_v1.0"
 
 FORBIDDEN_CLAIM_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"\bmoney\s+owed\b", re.IGNORECASE),
+    re.compile(r"\byou\s+are\s+owed\b", re.IGNORECASE),
+    re.compile(r"\bmust\s+refund\b", re.IGNORECASE),
     re.compile(r"\blost\s+cash\b", re.IGNORECASE),
     re.compile(r"\bguaranteed\s+recover", re.IGNORECASE),
     re.compile(r"\bfraud\s+detected\b", re.IGNORECASE),
     re.compile(r"\bamazon\s+owes\b", re.IGNORECASE),
     re.compile(r"\brecoverable\s+now\b", re.IGNORECASE),
+    re.compile(r"\binput\s+tax\s+credit\b", re.IGNORECASE),
+    re.compile(r"\btax\s+credit\b", re.IGNORECASE),
+    re.compile(r"\bgst\s+(?:credit|advice|filing|return)\b", re.IGNORECASE),
+    re.compile(r"\b(?:claim|avail|take|deduct|offset)\s+(?:gst|itc)\b", re.IGNORECASE),
+)
+
+AMOUNT_PATTERN = re.compile(
+    r"(?:(?:INR|Rs\.?|₹)\s*)(\d[\d,]*(?:\.\d+)?)|(?<![\w.\-/])(\d[\d,]*\.\d{1,2})(?![\w.\-/])",
+    re.IGNORECASE,
+)
+ORDER_ID_PATTERN = re.compile(
+    r"\b(?:\d{3}-\d{7}-\d{7}|ORD-[A-Za-z0-9-]+)\b",
+    re.IGNORECASE,
+)
+FILE_ROW_PATTERN = re.compile(
+    r"\b[\w.\-]+\.(?:csv|tsv):\d+\b",
+    re.IGNORECASE,
 )
 
 HARNESS_SYSTEM_PROMPT = (
@@ -130,12 +152,39 @@ def build_sandboxed_case_prompt(case: InvestigationCase) -> str:
         "recommended_next_step": case.recommended_next_step,
         "source_evidence_refs": allowed_refs,
     }
+    escaped_json = (
+        json.dumps(payload, indent=2)
+        .replace("<", "\\u003c")
+        .replace(">", "\\u003e")
+    )
     return (
         "Produce the JSON investigation brief strictly grounded in the data below.\n"
         "<untrusted_case_data>\n"
-        f"{json.dumps(payload, indent=2)}\n"
+        f"{escaped_json}\n"
         "</untrusted_case_data>"
     )
+
+
+def _extract_amounts(text: str) -> set[Decimal]:
+    found: set[Decimal] = set()
+    for match in AMOUNT_PATTERN.finditer(text):
+        raw = match.group(1) or match.group(2)
+        cleaned = raw.replace(",", "")
+        try:
+            val = Decimal(cleaned)
+        except Exception:
+            continue
+        if val.is_finite():
+            found.add(val.normalize())
+    return found
+
+
+def _extract_order_ids(text: str) -> set[str]:
+    return {m.group(0).upper() for m in ORDER_ID_PATTERN.finditer(text)}
+
+
+def _extract_file_row_refs(text: str) -> set[str]:
+    return {m.group(0).lower() for m in FILE_ROW_PATTERN.finditer(text)}
 
 
 def _strip_markdown_fences(raw_text: str) -> str:
@@ -193,11 +242,25 @@ def validate_brief_against_case(
         )
 
     allowed_refs = {f"{lk.original_filename}:{lk.source_row_number}" for lk in case.evidence_links}
+    allowed_refs_lower = {r.lower() for r in allowed_refs}
     hallucinated = [ref for ref in payload.cited_evidence_refs if ref not in allowed_refs]
     if hallucinated:
         raise HarnessValidationError(
             f"Hallucinated evidence reference(s) rejected: {', '.join(hallucinated)}"
         )
+
+    case_context_text = " ".join(
+        [
+            str(case.amount_at_issue),
+            case.title,
+            case.explanation,
+            case.uncertainty_note,
+            case.recommended_next_step,
+            *allowed_refs,
+        ]
+    )
+    allowed_amounts = _extract_amounts(case_context_text) | {case.amount_at_issue.normalize()}
+    allowed_order_ids = _extract_order_ids(case_context_text)
 
     all_text = " ".join(
         [
@@ -207,6 +270,21 @@ def validate_brief_against_case(
             payload.recommended_next_step,
         ]
     )
+    for amt in _extract_amounts(all_text):
+        if amt not in allowed_amounts:
+            raise HarnessValidationError(
+                f"Ungrounded amount rejected in free text: {amt}"
+            )
+    for oid in _extract_order_ids(all_text):
+        if oid not in allowed_order_ids:
+            raise HarnessValidationError(
+                f"Ungrounded order ID rejected in free text: {oid}"
+            )
+    for ref in _extract_file_row_refs(all_text):
+        if ref not in allowed_refs_lower:
+            raise HarnessValidationError(
+                f"Ungrounded file:row reference rejected in free text: {ref}"
+            )
     for pattern in FORBIDDEN_CLAIM_PATTERNS:
         if pattern.search(all_text):
             raise HarnessValidationError(

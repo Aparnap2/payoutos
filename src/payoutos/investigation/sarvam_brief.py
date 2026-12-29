@@ -132,7 +132,7 @@ def generate_sarvam_case_brief(
                 cited_refs_count=len(brief.cited_evidence_refs),
             )
             return brief
-        except (urllib.error.HTTPError, urllib.error.URLError) as exc:
+        except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError) as exc:
             last_err = exc
             logger.warning(
                 "llm_brief_transport_error",
@@ -140,6 +140,14 @@ def generate_sarvam_case_brief(
                 attempt=attempt,
                 error=type(exc).__name__,
             )
+        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+            logger.warning(
+                "llm_brief_invalid_json",
+                case_id=case.case_id,
+                attempt=attempt,
+                error=type(exc).__name__,
+            )
+            raise SarvamBriefError(f"Sarvam AI returned invalid JSON: {exc}") from exc
         except HarnessValidationError as exc:
             logger.warning(
                 "llm_brief_harness_rejected",

@@ -277,7 +277,10 @@ def cases_explain_cmd(
     allow_external_llm: bool = typer.Option(
         False,
         "--allow-external-llm",
-        help="Explicit consent to send bounded case facts (no raw CSV/PII) to Sarvam AI.",
+        help=(
+            "Explicit consent to send bounded case facts (including order IDs; "
+            "no raw CSVs) to Sarvam AI."
+        ),
     ),
     model: str = typer.Option("sarvam-105b", "--model", help="Sarvam AI model ID."),
     out: Path | None = typer.Option(None, "--out", "-o", help="Optional JSON output path."),
