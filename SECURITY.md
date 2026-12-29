@@ -15,8 +15,9 @@
 
 ## Prompt Injection & AI Safety
 
-- All CSV-derived text sent to an opt-in LLM is isolated inside `<untrusted_case_data>` tags and treated strictly as data, never instructions.
-- Every LLM response is validated through the strict Pydantic v2 harness (`src/payoutos/investigation/harness.py`). Invalid schemas, hallucinated evidence refs, altered amounts, or unsupported financial claims are **rejected**.
+- All CSV-derived text sent to an opt-in LLM is JSON-escaped (`<` / `>` as `\u003c` / `\u003e`) and isolated inside `<untrusted_case_data>` tags, treated strictly as data rather than instructions.
+- Every LLM response is validated through the strict Pydantic v2 harness (`src/payoutos/investigation/harness.py`). Structural checks (`StructuredBriefPayload`, exact `case_id`, exact `amount_at_issue`, and cited `file:row` refs against `case.evidence_links`) are deterministic.
+- Free-text checks for ungrounded amounts, order IDs, `file:row` references, and forbidden financial claims (recovery claims, refund mandates, GST/tax-credit advice) are **best-effort pattern matching that can be bypassed** by rewording (for example, spelled-out numbers or unpatterned references). Do not rely on the AI brief as a safety gate for real seller data; the deterministic report contains the source-backed facts.
 
 ## File Validation Safeguards
 

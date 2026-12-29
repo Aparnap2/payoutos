@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/arithmetic-Decimal%20only-059669?style=flat-square" alt="Decimal arithmetic only" />
   <img src="https://img.shields.io/badge/privacy-local--first-0f172a?style=flat-square" alt="Local-first, zero external LLM calls" />
   <img src="https://img.shields.io/badge/typing-mypy%20--strict-059669?style=flat-square" alt="mypy strict" />
-  <img src="https://img.shields.io/badge/tests-42%20passing-10b981?style=flat-square" alt="42 tests passing" />
+  <img src="https://img.shields.io/badge/tests-72%20passing-10b981?style=flat-square" alt="72 tests passing" />
 </p>
 
 <p align="center">
@@ -32,7 +32,7 @@
 **PayoutOS** is an open-source, local-first **Amazon India settlement reconciliation and financial investigation engine**. It reconciles marketplace settlement reports, orders, and bank statement CSVs using deterministic `Decimal` arithmetic—turning unexplained payout differences into **evidence-backed investigation cases** with source-row traceability.
 
 > [!NOTE]
-> **Status (v0.1 MVP):** Working CLI, canonical event schema, SQLite audit log, staged deterministic matcher, upgraded owner-friendly HTML report, optional opt-in Sarvam AI owner brief (`--allow-external-llm`), synthetic Amazon India dataset, and 42 automated tests. CSV column aliases currently target documented settlement conventions and **synthetic fixtures**—validate against real redacted Amazon India Seller Central exports before production use.
+> **Status (v0.1 MVP):** Working CLI, canonical event schema, SQLite audit log, staged deterministic matcher, owner-friendly HTML reports for both reconciliation and health check, optional opt-in Sarvam AI owner brief (`--allow-external-llm`), synthetic Amazon India dataset, and 72 automated tests. CSV/TSV column aliases currently target documented settlement conventions and **synthetic fixtures**—**not validated on real Indian Seller Central exports**.
 
 ---
 
@@ -41,7 +41,7 @@
 | I am a... | Start here | What you get |
 | :--- | :--- | :--- |
 | **Business Owner / Accountant** | [Owner Guide](#for-business-owners--accountants) | Plain-English summary of expected vs. received cash, why sales ≠ bank deposits, and what needs review |
-| **Developer / Technical Reviewer** | [Developer Quickstart](#quickstart-for-developers) | Local-first Python 3.12 + SQLite CLI, strict `Decimal` invariants, Mermaid diagrams, and 42 tests |
+| **Developer / Technical Reviewer** | [Developer Quickstart](#quickstart-for-developers) | Local-first Python 3.12 + SQLite CLI, strict `Decimal` invariants, Mermaid diagrams, and 72 tests |
 
 ---
 
@@ -60,10 +60,10 @@ You don't need to know Python to understand what PayoutOS produces:
 
 ### Opt-In AI Owner Brief (Live Sarvam AI Proof)
 
-Core reconciliation **never** sends financial data to an external LLM. When a reviewer explicitly passes `--allow-external-llm` with a local `SARVAM_API_KEY` in `.env`, PayoutOS can ask **Sarvam AI (`sarvam-105b`)** to rewrite a single deterministic investigation case into calm, plain English—strictly preserving exact numbers and `file:row` citations.
+Core reconciliation **never** sends financial data to an external LLM. When a reviewer explicitly passes `--allow-external-llm` (which sends bounded case facts **including order IDs**, no raw CSVs) with a local `SARVAM_API_KEY` in `.env`, PayoutOS can ask **Sarvam AI (`sarvam-105b`)** to rewrite a single deterministic investigation case into structured plain English (`Verified facts`, `Unverified hypotheses`, `Missing evidence`, `Suggested next step`) validated by `brief_harness_v1.0`. Free-text safety checks are **best-effort pattern matching** and can be bypassed by rewording; leave this option off for real seller data unless explicitly reviewed.
 
 <p align="center">
-  <img src="assets/screenshots/llm-brief-proof.png" alt="Live Sarvam AI sarvam-105b output explaining synthetic case CASE-42a79c-007 with exact INR 4850.00 variance and amazon_settlement.csv:15 citation" width="100%" />
+  <img src="assets/screenshots/llm-brief-proof.png" alt="Live Sarvam AI sarvam-105b output validated by brief_harness_v1.0 explaining synthetic case CASE-3f1f4b-007 with INR 4850.00 variance and amazon_settlement.csv:15 citation" width="100%" />
 </p>
 
 ```bash
@@ -110,10 +110,10 @@ uv run payoutos cases explain \
 </details>
 
 <details>
-  <summary><strong>View Marketplace Settlement Health Check (0–100 rubric)</strong></summary>
+  <summary><strong>View Marketplace Settlement Health Check (owner-friendly HTML)</strong></summary>
   <br />
   <p align="center">
-    <img src="assets/screenshots/health-check.png" alt="PayoutOS Marketplace Settlement Health Check Markdown report scoring synthetic dataset 74/100" width="100%" />
+    <img src="assets/screenshots/health-check.png" alt="PayoutOS Marketplace Settlement Health Check HTML report scoring synthetic dataset 74/100" width="100%" />
   </p>
 </details>
 
@@ -151,11 +151,13 @@ Most reconciliation spreadsheets stop at dumping **unmatched rows**. PayoutOS mo
 
 ## 2. What input files does it support?
 
-| Input CSV | Purpose | Status |
+All three adapters auto-detect **comma-delimited (`.csv`) or tab-delimited (`.tsv`)** input from the header line and produce identical canonical events. Unrecognised or rule-conflicting settlement rows are never silently guessed as `ADJUSTMENT`—they classify as `EventType.UNCLASSIFIED` and raise a `human_review` case with `file:row` evidence.
+
+| Input CSV / TSV | Purpose | Status |
 | :--- | :--- | :--- |
-| **Amazon India Settlement Report** | Credits, refunds, fees, fulfilment charges, ads, tax deductions, reserves, adjustments | Supported (synthetic/documented v2 schema) |
+| **Amazon India Settlement Report** | Credits (including positive `Order`/`ItemPrice`/`Shipping`), refunds (`Refund` + `ItemPrice` or `ItemFees` `Commission`/`RefundCommission`), fees, fulfilment charges, ads, tax deductions, `reimbursement`, `promotion_discount`, `subscription_fee`, reserves, and `unclassified` rows routed to `human_review` | Supported (synthetic/documented v2 schema; real Indian exports untested) |
 | **Amazon India Orders Report** | Order lifecycle context & cross-period refund linking (informational; never double-counted) | Supported |
-| **Bank Statement CSV** | Actual bank credits/debits (single signed `amount` column **or** split `credit`/`debit`) | Supported |
+| **Bank Statement CSV / TSV** | Actual bank credits/debits (single signed `amount` column **or** split `credit`/`debit`) | Supported |
 | **Returns / Refunds Report** | Dedicated returns export adapter | Planned (P1) |
 
 Post-MVP roadmap: **Shopify** (P1), **Flipkart** (P1).
@@ -194,12 +196,12 @@ uv run payoutos validate \
   --orders ./data/synthetic/amazon_orders.csv \
   --bank ./data/synthetic/bank_statement.csv
 
-# 3. Run read-only Marketplace Settlement Health Check (0-100 rubric)
+# 3. Run read-only Marketplace Settlement Health Check (0-100 rubric; .html or .md)
 uv run payoutos health-check \
   --settlement ./data/synthetic/amazon_settlement.csv \
   --orders ./data/synthetic/amazon_orders.csv \
   --bank ./data/synthetic/bank_statement.csv \
-  --out ./reports/health_check.md
+  --out ./reports/health_check.html
 
 # 4. Run full deterministic reconciliation + MD/HTML/JSON/CSV reports
 uv run payoutos reconcile \
@@ -308,28 +310,28 @@ Any transition into a terminal state requires a non-empty `reviewer`, `reason`, 
 
 ---
 
-## Open-source vs. managed service
+## Open-source vs. managed service (planned)
 
-The **Apache-2.0 core** is built to be independently useful.
+The **Apache-2.0 core** is built to be independently useful. The commercial managed service below is **planned** and not yet launched.
 
-| Capability | Open Source (Apache-2.0) | Managed Service (Commercial) |
+| Capability | Open Source (Apache-2.0) | Managed Service (Planned) |
 | :--- | :--- | :--- |
 | Canonical event schema & Decimal invariants | Included | Uses OSS core |
-| CSV parsers & local SQLite audit trail | Included | Custom adapters as needed |
-| Deterministic reconciliation & exception register | Included | Operated for you |
-| Synthetic Amazon India dataset & CLI | Included | Extended with client history |
-| HTML / Markdown / JSON / CSV reports | Included | Weekly owner reporting |
-| Human exception review & QA | Self-operated | Included with SLA |
-| Multi-client accounting firm workflows | — | White-label partner option |
+| CSV / TSV parsers & local SQLite audit trail | Included | Planned: custom adapters as needed |
+| Deterministic reconciliation & exception register | Included | Planned: operated for you |
+| Synthetic Amazon India dataset & CLI | Included | Planned: extended with client history |
+| HTML / Markdown / JSON / CSV reports | Included | Planned: weekly owner reporting |
+| Human exception review & QA | Self-operated | Planned |
+| Multi-client accounting firm workflows | — | Planned: white-label partner option |
 
-> **The distinction:** Open source gives you the machinery. The managed service takes responsibility for operating it, reviewing exceptions with qualified domain support, and delivering ongoing financial clarity.
+> **The distinction:** Open source gives you the machinery today. The planned managed service will operate it and coordinate exception review.
 
 ---
 
 ## Development & testing
 
 ```bash
-uv run pytest               # 42 unit, integration, adversarial & Hypothesis tests
+uv run pytest               # 72 unit, integration, adversarial & Hypothesis tests
 uv run ruff check src tests # Lint & style checks
 uv run mypy --strict src    # Strict static type checking
 ```

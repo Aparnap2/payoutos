@@ -62,11 +62,10 @@ The AI investigates numbers; it **never** becomes the authority over the numbers
 | Financial validation & dispute approval | Human |
 
 Mandatory runtime controls enforced by `src/payoutos/investigation/harness.py`:
-- Strict Pydantic v2 schema (`StructuredInvestigationBrief`) validated on every LLM output.
-- Hard rejection if LLM output changes `amount_at_issue` or `currency`.
-- Hard rejection if LLM cites any `file:row` reference not present in `case.evidence_links`.
-- Hard rejection of unsupported claims (`"money owed"`, `"lost cash"`, `"guaranteed recovery"`, `"fraud detected"`).
-- Untrusted CSV text wrapped explicitly inside `<untrusted_case_data>` boundaries to resist prompt injection.
+- Strict Pydantic v2 schema (`StructuredBriefPayload`, `extra="forbid"`) validated on every LLM output.
+- Deterministic rejection if the structured `case_id`, `amount_at_issue`, or `currency` disagrees with the case, or if `cited_evidence_refs` includes any ref not in `case.evidence_links`.
+- Free-text checks for ungrounded amounts, order IDs, `file:row` refs, and forbidden phrases (recovery claims, `"you are owed"`, `"must refund"`, GST/tax-credit advice) are **best-effort pattern matching that can be bypassed** by rewording (e.g., spelled-out amounts or unpatterned IDs). They do not replace human review.
+- Untrusted CSV text is JSON-escaped (`<` / `>`) and wrapped inside `<untrusted_case_data>` boundaries to reduce prompt-injection risk.
 - Prompt version (`PROMPT_VERSION`) and model ID persisted on every brief.
 
 ---
